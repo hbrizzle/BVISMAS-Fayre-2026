@@ -25,7 +25,7 @@ export const EVENT_CONFIG = {
   /** Đường dẫn ảnh logo sự kiện (để trống sẽ hiển thị chữ BVIS HCMC mặc định) */
   logoUrl: '/assets/aistudio/Horizontal_125mm_cd6daa47.png',
   logoAlt: {
-    vi: 'Trường Quốc tế Anh Việt TP. Hồ Chí Minh (BVIS HCMC)',
+    vi: 'Trường Quốc tế Anh Việt TP. Hồ Chí Minh (BVIS TPHCM)',
     en: 'British Vietnamese International School Ho Chi Minh City (BVIS HCMC)',
   },
   title: {
