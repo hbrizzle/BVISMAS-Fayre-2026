@@ -15,7 +15,7 @@ export const EVENT_CONFIG = {
   logoAlt: 'Logo sự kiện Gala Tri Ân 2026',
   title: 'BVISMAS FAYRE 2026 Raffle',
   subtitle: 'BVISMAS FAYRE 2026 Raffle — Tra cứu nhanh phần quà được cập nhật trực tiếp từ ban tổ chức.',
-  totalEventPrizes: 200,
+  totalEventPrizes: 160,
   /** Hạng giải có từ ngưỡng này trở lên sẽ tự động gom nhóm theo tên quà và hiển thị dạng lưới ô số */
   bulkGridThreshold: 10,
 } as const;
