@@ -16,11 +16,17 @@ export const GOOGLE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2P
 export const EVENT_CONFIG = {
   /** Ngôn ngữ mặc định khi người dùng truy cập lần đầu ('vi' hoặc 'en') */
   defaultLanguage: 'vi' as Language,
-  /** Đường dẫn ảnh logo sự kiện (để trống sẽ hiển thị biểu tượng mặc định) */
-  logoUrl: '',
+  /** Đường dẫn ảnh banner sự kiện hiển thị đầu trang (để trống để ẩn banner) */
+  bannerUrl: '/assets/aistudio/Untitled-2__1__56b18ed9.jpg',
+  bannerAlt: {
+    vi: 'Banner sự kiện BVISMAS FAYRE 2026',
+    en: 'BVISMAS FAYRE 2026 Event Banner',
+  },
+  /** Đường dẫn ảnh logo sự kiện (để trống sẽ hiển thị chữ BVIS HCMC mặc định) */
+  logoUrl: '/assets/aistudio/Horizontal_125mm_cd6daa47.png',
   logoAlt: {
-    vi: 'Logo sự kiện BVISMAS FAYRE 2026 Raffle',
-    en: 'BVISMAS FAYRE 2026 Raffle Event Logo',
+    vi: 'Trường Quốc tế Anh Việt TP. Hồ Chí Minh (BVIS HCMC)',
+    en: 'British Vietnamese International School Ho Chi Minh City (BVIS HCMC)',
   },
   title: {
     vi: 'BVISMAS FAYRE 2026 Raffle',

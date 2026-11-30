@@ -10,6 +10,8 @@ import {
   lookupTicket,
   parseDrawCsv,
 } from './utils/drawLogic';
+import { EventBanner } from './components/EventBanner';
+import { TopBrandBar } from './components/TopBrandBar';
 import { EventHeader } from './components/EventHeader';
 import { TicketLookupBox } from './components/TicketLookupBox';
 import { LookupResultCard } from './components/LookupResultCard';
@@ -226,13 +228,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-slate-900">
-      <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 pb-16 pt-4 sm:px-6 sm:pt-7 lg:px-8">
+        {/* Banner sự kiện */}
+        <EventBanner language={language} />
+
+        {/* Thanh thương hiệu: Logo BVIS HCMC bên trái & nút ngôn ngữ VI | EN ngoài cùng bên phải */}
+        <TopBrandBar
+          language={language}
+          onLanguageChange={handleLanguageChange}
+          t={t}
+        />
+
         {/* Khu vực Header & Khung tra cứu nổi bật ngay đầu trang */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center lg:gap-10">
           <div className="lg:col-span-5">
             <EventHeader
               language={language}
-              onLanguageChange={handleLanguageChange}
               t={t}
               announcedCount={entries.length}
               sourceMode={sourceMode}
