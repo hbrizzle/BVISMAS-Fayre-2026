@@ -13,8 +13,8 @@ export const EVENT_CONFIG = {
   /** Đường dẫn ảnh logo sự kiện (để trống sẽ hiển thị biểu tượng mặc định) */
   logoUrl: '',
   logoAlt: 'Logo sự kiện Gala Tri Ân 2026',
-  title: 'Bốc Thăm Trúng Thưởng',
-  subtitle: 'Gala Tri Ân Khách Hàng 2026 — Tra cứu nhanh 200 phần quà may mắn được cập nhật trực tiếp từ ban tổ chức.',
+  title: 'BVISMAS FAYRE 2026 Raffle',
+  subtitle: 'BVISMAS FAYRE 2026 Raffle — Tra cứu nhanh phần quà được cập nhật trực tiếp từ ban tổ chức.',
   totalEventPrizes: 200,
   /** Hạng giải có từ ngưỡng này trở lên sẽ tự động gom nhóm theo tên quà và hiển thị dạng lưới ô số */
   bulkGridThreshold: 10,
