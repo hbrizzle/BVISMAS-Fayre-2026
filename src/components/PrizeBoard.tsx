@@ -1,8 +1,16 @@
 import { CheckCircle2, Clock, RefreshCw } from 'lucide-react';
-import type { DrawEntry, TierSection } from '../types/draw';
-import { isClaimedStatus, matchTicketCode } from '../utils/drawLogic';
+import type { AppTranslations } from '../i18n/translations';
+import type { DrawEntry, Language, TierSection } from '../types/draw';
+import {
+  getLocalizedPrizeName,
+  isClaimedStatus,
+  localizeStatus,
+  matchTicketCode,
+} from '../utils/drawLogic';
 
 interface PrizeBoardProps {
+  language: Language;
+  t: AppTranslations;
   sections: TierSection[];
   totalEntries: number;
   selectedTier: string;
@@ -16,6 +24,8 @@ interface PrizeBoardProps {
 export const ALL_TIERS_FILTER = '__ALL__';
 
 export function PrizeBoard({
+  language,
+  t,
   sections,
   totalEntries,
   selectedTier,
@@ -39,11 +49,9 @@ export function PrizeBoard({
             id="announced-list-heading"
             className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl"
           >
-            Danh sách kết quả đã công bố
+            {t.announcedListHeading}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            Chạm vào bất kỳ mã số nào bên dưới để xem chi tiết phần quà và trạng thái nhận giải.
-          </p>
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{t.announcedListHint}</p>
         </div>
 
         <button
@@ -56,14 +64,14 @@ export function PrizeBoard({
             className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          <span>{isRefreshing ? 'Đang cập nhật...' : 'Cập nhật mới nhất'}</span>
+          <span>{isRefreshing ? t.refreshingButton : t.refreshButton}</span>
         </button>
       </div>
 
       {/* Thanh nút lọc theo hạng giải */}
       <div
         role="group"
-        aria-label="Lọc kết quả theo hạng giải"
+        aria-label={t.filterGroupAria}
         className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
       >
         <button
@@ -76,7 +84,7 @@ export function PrizeBoard({
               : 'border border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900'
           }`}
         >
-          <span>Tất cả</span>
+          <span>{t.allTiersLabel}</span>
           <span
             className={`tabular-nums text-xs ${
               selectedTier === ALL_TIERS_FILTER ? 'text-slate-300' : 'text-slate-400'
@@ -100,7 +108,7 @@ export function PrizeBoard({
                   : 'border border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900'
               }`}
             >
-              <span>{section.tier}</span>
+              <span>{section.displayTier}</span>
               <span
                 className={`tabular-nums text-xs ${
                   isActive ? 'text-slate-300' : 'text-slate-400'
@@ -116,18 +124,16 @@ export function PrizeBoard({
       {/* Nội dung các hạng giải */}
       {visibleSections.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/90 bg-white px-6 py-12 text-center">
-          <p className="text-base font-semibold text-slate-900">
-            Chưa có kết quả nào được công bố
-          </p>
-          <p className="mt-1.5 text-sm text-slate-500">
-            Ban tổ chức sẽ cập nhật liên tục ngay khi bắt đầu quay số. Vui lòng bấm Cập nhật mới nhất sau ít phút.
-          </p>
+          <p className="text-base font-semibold text-slate-900">{t.emptyListTitle}</p>
+          <p className="mt-1.5 text-sm text-slate-500">{t.emptyListDescription}</p>
         </div>
       ) : (
         <div className="space-y-6">
           {visibleSections.map((section) => (
             <TierSectionBlock
               key={section.tier}
+              language={language}
+              t={t}
               section={section}
               activeQuery={activeQuery}
               onSelectTicket={onSelectTicket}
@@ -140,17 +146,23 @@ export function PrizeBoard({
 }
 
 interface TierSectionBlockProps {
+  language: Language;
+  t: AppTranslations;
   section: TierSection;
   activeQuery: string | null;
   onSelectTicket: (entry: DrawEntry) => void;
 }
 
 function TierSectionBlock({
+  language,
+  t,
   section,
   activeQuery,
   onSelectTicket,
 }: TierSectionBlockProps) {
-  const isGrandPrize = /đặc\s*biệt|dac\s*biet|grand|special/i.test(section.tier);
+  const isGrandPrize = /đặc\s*biệt|dac\s*biet|grand|special/i.test(
+    `${section.tier} ${section.displayTier}`
+  );
 
   return (
     <div
@@ -170,10 +182,10 @@ function TierSectionBlock({
             isGrandPrize ? 'text-[#9A3412]' : 'text-slate-900'
           }`}
         >
-          {section.tier}
+          {section.displayTier}
         </h3>
         <span className="text-xs font-medium text-slate-500 tabular-nums sm:text-sm">
-          {section.totalCount} giải
+          {t.tierCountLabel(section.totalCount)}
         </span>
       </div>
 
@@ -188,7 +200,11 @@ function TierSectionBlock({
         >
           {section.entries.map((entry, idx) => {
             const claimed = isClaimedStatus(entry.status);
-            const isHighlighted = Boolean(activeQuery && matchTicketCode(activeQuery, entry.ticketCode));
+            const displayPrize = getLocalizedPrizeName(entry, language);
+            const displayStatus = localizeStatus(entry.status, language);
+            const isHighlighted = Boolean(
+              activeQuery && matchTicketCode(activeQuery, entry.ticketCode)
+            );
             const lgBorderClasses =
               section.entries.length > 1
                 ? `lg:border-b lg:border-slate-100 ${idx % 2 === 1 ? 'lg:border-l' : ''}`
@@ -218,7 +234,7 @@ function TierSectionBlock({
 
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900 sm:text-[15px]">
-                      {entry.prizeName}
+                      {displayPrize}
                     </p>
                     <p
                       className={`mt-0.5 inline-flex items-center gap-1 text-xs font-medium ${
@@ -230,7 +246,7 @@ function TierSectionBlock({
                       ) : (
                         <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       )}
-                      <span>{entry.status}</span>
+                      <span>{displayStatus}</span>
                     </p>
                   </div>
                 </div>
@@ -252,7 +268,7 @@ function TierSectionBlock({
                   {group.prizeName}
                 </h4>
                 <span className="text-xs font-medium text-slate-500 tabular-nums">
-                  {group.entries.length} mã trúng
+                  {t.groupWinnerCountLabel(group.entries.length)}
                 </span>
               </div>
 
@@ -262,6 +278,7 @@ function TierSectionBlock({
               >
                 {group.entries.map((entry) => {
                   const claimed = isClaimedStatus(entry.status);
+                  const displayStatus = localizeStatus(entry.status, language);
                   const isHighlighted = Boolean(
                     activeQuery && matchTicketCode(activeQuery, entry.ticketCode)
                   );
@@ -271,7 +288,12 @@ function TierSectionBlock({
                       key={entry.id}
                       type="button"
                       onClick={() => onSelectTicket(entry)}
-                      aria-label={`Mã số ${entry.ticketCode}, ${entry.tier}, ${entry.prizeName}, ${entry.status}`}
+                      aria-label={t.ticketTileAria(
+                        entry.ticketCode,
+                        section.displayTier,
+                        group.prizeName,
+                        displayStatus
+                      )}
                       className={`relative flex min-h-[44px] items-center justify-center rounded-xl border font-mono text-sm font-semibold tracking-wide tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C81E3A] sm:text-[15px] cursor-pointer ${
                         isHighlighted
                           ? 'border-[#C81E3A] bg-[#C81E3A] text-white shadow-sm'
@@ -298,10 +320,10 @@ function TierSectionBlock({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-500 sm:px-6">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-              <span>Đã trao quà</span>
+              <span>{t.claimedLegend}</span>
             </span>
             <span aria-hidden="true">·</span>
-            <span>Bấm vào mã số để tra chi tiết</span>
+            <span>{t.tapForDetailsLegend}</span>
           </div>
         </div>
       )}

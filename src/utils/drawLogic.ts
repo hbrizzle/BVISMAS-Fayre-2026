@@ -1,4 +1,4 @@
-import type { DrawEntry, PrizeNameGroup, TierSection } from '../types/draw';
+import type { DrawEntry, Language, PrizeNameGroup, TierSection } from '../types/draw';
 
 /**
  * Gắn tham số timestamp ?_t=... hoặc &_t=... để tránh cache trình duyệt/CDN.
@@ -113,8 +113,9 @@ export function parseCsvRows(csvText: string): string[][] {
 }
 
 /**
- * Chuyển nội dung CSV 4 cột (dòng 1 là tiêu đề) thành danh sách DrawEntry.
- * Cột A = Mã số, Cột B = Hạng giải, Cột C = Phần quà, Cột D = Trạng thái.
+ * Chuyển nội dung CSV (dòng 1 là tiêu đề) thành danh sách DrawEntry.
+ * - Cột A = Mã số, Cột B = Hạng giải, Cột C = Phần quà, Cột D = Trạng thái.
+ * - Tùy chọn: Cột E = Hạng giải (EN), Cột F = Phần quà (EN).
  * Bỏ qua các dòng trống Cột A.
  */
 export function parseDrawCsv(csvText: string): DrawEntry[] {
@@ -130,6 +131,8 @@ export function parseDrawCsv(csvText: string): DrawEntry[] {
     const tier = (row[1] ?? '').trim() || 'Giải thưởng khác';
     const prizeName = (row[2] ?? '').trim() || 'Phần quà sự kiện';
     const status = (row[3] ?? '').trim() || 'Chưa nhận';
+    const tierEn = (row[4] ?? '').trim();
+    const prizeNameEn = (row[5] ?? '').trim();
 
     entries.push({
       id: `row-${i}-${ticketCode}`,
@@ -137,6 +140,8 @@ export function parseDrawCsv(csvText: string): DrawEntry[] {
       tier,
       prizeName,
       status,
+      ...(tierEn ? { tierEn } : {}),
+      ...(prizeNameEn ? { prizeNameEn } : {}),
     });
   }
 
@@ -144,15 +149,82 @@ export function parseDrawCsv(csvText: string): DrawEntry[] {
 }
 
 /**
- * Xác định thứ tự ưu tiên hiển thị cho các hạng giải phổ biến tại sự kiện Việt Nam.
+ * Lấy tên hạng giải hiển thị theo ngôn ngữ (ưu tiên Cột E khi chọn EN, fallback về Cột B).
+ */
+export function getLocalizedTier(entry: DrawEntry, language: Language): string {
+  if (language === 'en' && entry.tierEn?.trim()) {
+    return entry.tierEn.trim();
+  }
+  return entry.tier;
+}
+
+/**
+ * Lấy tên phần quà hiển thị theo ngôn ngữ (ưu tiên Cột F khi chọn EN, fallback về Cột C).
+ */
+export function getLocalizedPrizeName(entry: DrawEntry, language: Language): string {
+  if (language === 'en' && entry.prizeNameEn?.trim()) {
+    return entry.prizeNameEn.trim();
+  }
+  return entry.prizeName;
+}
+
+/**
+ * Kiểm tra trạng thái đã trao / đã nhận thưởng để hiển thị ký hiệu trực quan phù hợp.
+ */
+export function isClaimedStatus(status: string): boolean {
+  const normalized = status.trim();
+  if (/^(unclaimed|pending|not\s*claimed)/i.test(normalized)) {
+    return false;
+  }
+  if (/chưa\s*(trao|nhận|lĩnh)|chua\s*(trao|nhan|linh)|chờ\s*nhận|cho\s*nhan/i.test(normalized)) {
+    return false;
+  }
+  return /đã\s*(trao|nhận|lĩnh)|da\s*(trao|nhan|linh)|claimed|received|collected|done/i.test(
+    normalized
+  );
+}
+
+/**
+ * Kiểm tra trạng thái chưa nhận thưởng phổ biến.
+ */
+export function isUnclaimedStatus(status: string): boolean {
+  const normalized = status.trim();
+  return /chưa\s*(trao|nhận|lĩnh)|chua\s*(trao|nhan|linh)|đang\s*chờ\s*nhận|chờ\s*nhận|cho\s*nhan|unclaimed|not\s*claimed|pending/i.test(
+    normalized
+  );
+}
+
+/**
+ * Tự động dịch các trạng thái nhận quà phổ biến ở Cột D khi chuyển ngôn ngữ.
+ */
+export function localizeStatus(status: string, language: Language): string {
+  const trimmed = status.trim();
+  if (!trimmed) {
+    return language === 'en' ? 'Unclaimed' : 'Chưa nhận';
+  }
+
+  if (language === 'en') {
+    if (isClaimedStatus(trimmed)) return 'Claimed';
+    if (isUnclaimedStatus(trimmed)) return 'Unclaimed';
+    return trimmed;
+  }
+
+  // Khi đang ở tiếng Việt nhưng ô CSV ghi sẵn tiếng Anh phổ biến
+  if (/^(claimed|received|collected)$/i.test(trimmed)) return 'Đã nhận';
+  if (/^(unclaimed|not\s*claimed|pending)$/i.test(trimmed)) return 'Chưa nhận';
+  return trimmed;
+}
+
+/**
+ * Xác định thứ tự ưu tiên hiển thị cho các hạng giải phổ biến tại sự kiện Việt Nam & tiếng Anh.
  */
 const TIER_PRIORITY_KEYWORDS: Array<{ pattern: RegExp; rank: number }> = [
   { pattern: /đặc\s*biệt|dac\s*biet|grand|special/i, rank: 1 },
-  { pattern: /giải\s*nhất|giai\s*nhat|first|\bnhất\b/i, rank: 2 },
-  { pattern: /giải\s*nhì|giai\s*nhi|second|\bnhì\b/i, rank: 3 },
-  { pattern: /giải\s*ba|giai\s*ba|third|\bba\b/i, rank: 4 },
-  { pattern: /giải\s*tư|giai\s*tu|fourth|\btư\b/i, rank: 5 },
-  { pattern: /giải\s*năm|giai\s*nam|fifth/i, rank: 6 },
+  { pattern: /giải\s*nhất|giai\s*nhat|first|1st|\bnhất\b/i, rank: 2 },
+  { pattern: /giải\s*nhì|giai\s*nhi|second|2nd|\bnhì\b/i, rank: 3 },
+  { pattern: /giải\s*ba|giai\s*ba|third|3rd|\bba\b/i, rank: 4 },
+  { pattern: /giải\s*tư|giai\s*tu|fourth|4th|\btư\b/i, rank: 5 },
+  { pattern: /giải\s*năm|giai\s*nam|fifth|5th/i, rank: 6 },
   { pattern: /may\s*mắn|lucky/i, rank: 7 },
   { pattern: /khuyến\s*khích|khuyen\s*khich|consolation/i, rank: 8 },
 ];
@@ -197,7 +269,8 @@ export function compareTicketCodes(a: string, b: string): number {
  */
 export function buildTierSections(
   entries: DrawEntry[],
-  bulkThreshold: number = 10
+  bulkThreshold: number = 10,
+  language: Language = 'vi'
 ): TierSection[] {
   const orderedTiers = getOrderedTierNames(entries);
 
@@ -206,15 +279,22 @@ export function buildTierSections(
       .filter((entry) => entry.tier === tier)
       .sort((a, b) => compareTicketCodes(a.ticketCode, b.ticketCode));
 
+    const firstWithEnTier = tierEntries.find((entry) => Boolean(entry.tierEn?.trim()));
+    const displayTier =
+      language === 'en' && firstWithEnTier?.tierEn?.trim()
+        ? firstWithEnTier.tierEn.trim()
+        : tier;
+
     const isBulkGrid = tierEntries.length >= bulkThreshold;
     const prizeGroups: PrizeNameGroup[] = [];
 
     if (isBulkGrid) {
       const groupMap = new Map<string, DrawEntry[]>();
       for (const entry of tierEntries) {
-        const list = groupMap.get(entry.prizeName) ?? [];
+        const localizedPrize = getLocalizedPrizeName(entry, language);
+        const list = groupMap.get(localizedPrize) ?? [];
         list.push(entry);
-        groupMap.set(entry.prizeName, list);
+        groupMap.set(localizedPrize, list);
       }
 
       for (const [prizeName, groupEntries] of groupMap.entries()) {
@@ -227,17 +307,11 @@ export function buildTierSections(
 
     return {
       tier,
+      displayTier,
       totalCount: tierEntries.length,
       isBulkGrid,
       entries: tierEntries,
       prizeGroups,
     };
   });
-}
-
-/**
- * Kiểm tra trạng thái đã trao / đã nhận thưởng để hiển thị ký hiệu trực quan phù hợp.
- */
-export function isClaimedStatus(status: string): boolean {
-  return /đã\s*(trao|nhận|lĩnh)|da\s*(trao|nhan|linh)|claimed|received|done/i.test(status);
 }

@@ -2,5 +2,7 @@
   "name": "Tra Cứu Kết Quả Bốc Thăm Trúng Thưởng",
   "description": "Ứng dụng tra cứu nhanh kết quả bốc thăm trúng thưởng sự kiện 200 phần quà từ Google Sheets CSV.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

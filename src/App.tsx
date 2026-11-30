@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { EVENT_CONFIG, GOOGLE_SHEET_CSV_URL } from './config/eventConfig';
 import { SAMPLE_DRAW_ENTRIES } from './data/sampleData';
-import type { DataSourceMode, DrawEntry, LookupResult } from './types/draw';
+import { LANGUAGE_STORAGE_KEY, TRANSLATIONS } from './i18n/translations';
+import type { DataSourceMode, DrawEntry, Language, LookupResult } from './types/draw';
 import {
   buildCacheBustedUrl,
   buildTierSections,
@@ -14,8 +15,20 @@ import { TicketLookupBox } from './components/TicketLookupBox';
 import { LookupResultCard } from './components/LookupResultCard';
 import { ALL_TIERS_FILTER, PrizeBoard } from './components/PrizeBoard';
 
-function formatVietnameseTime(date: Date): string {
-  return date.toLocaleTimeString('vi-VN', {
+function getInitialLanguage(): Language {
+  try {
+    const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (saved === 'vi' || saved === 'en') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframe/private modes
+  }
+  return EVENT_CONFIG.defaultLanguage;
+}
+
+function formatClockTime(date: Date, language: Language): string {
+  return date.toLocaleTimeString(language === 'en' ? 'en-GB' : 'vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -23,22 +36,45 @@ function formatVietnameseTime(date: Date): string {
   });
 }
 
+type FetchErrorState =
+  | { kind: 'http'; status: number }
+  | { kind: 'custom'; message: string }
+  | { kind: 'generic' }
+  | null;
+
 export default function App() {
+  const [language, setLanguage] = useState<Language>(getInitialLanguage);
+  const t = TRANSLATIONS[language];
+
   const [entries, setEntries] = useState<DrawEntry[]>([]);
   const [sourceMode, setSourceMode] = useState<DataSourceMode>(
     GOOGLE_SHEET_CSV_URL.trim() ? 'sheet' : 'sample'
   );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
-  const [lastUpdatedText, setLastUpdatedText] = useState<string>('');
+  const [fetchError, setFetchError] = useState<FetchErrorState>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
   const [query, setQuery] = useState<string>('');
-  const [validationMessage, setValidationMessage] = useState<string | null>(null);
+  const [hasEmptyValidationError, setHasEmptyValidationError] = useState<boolean>(false);
   const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
   const [selectedTier, setSelectedTier] = useState<string>(ALL_TIERS_FILTER);
 
   const resultAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  const handleLanguageChange = useCallback((nextLang: Language) => {
+    setLanguage(nextLang);
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = t.pageTitle;
+  }, [language, t.pageTitle]);
 
   const loadData = useCallback(
     async (options: { isManualRefresh?: boolean; recheckQuery?: string } = {}) => {
@@ -69,7 +105,8 @@ export default function App() {
             cache: 'no-store',
           });
           if (!response.ok) {
-            throw new Error(`Không thể tải dữ liệu (mã lỗi ${response.status}).`);
+            setFetchError({ kind: 'http', status: response.status });
+            return;
           }
           const csvText = await response.text();
           nextEntries = parseDrawCsv(csvText);
@@ -77,7 +114,7 @@ export default function App() {
         }
 
         setEntries(nextEntries);
-        setLastUpdatedText(formatVietnameseTime(new Date()));
+        setLastUpdatedAt(new Date());
 
         if (recheckQuery && recheckQuery.trim()) {
           const matches = lookupTicket(nextEntries, recheckQuery);
@@ -89,11 +126,11 @@ export default function App() {
           });
         }
       } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'Đã xảy ra lỗi khi tải danh sách trúng thưởng.';
-        setFetchError(message);
+        if (err instanceof Error && err.message) {
+          setFetchError({ kind: 'custom', message: err.message });
+        } else {
+          setFetchError({ kind: 'generic' });
+        }
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
@@ -107,8 +144,8 @@ export default function App() {
   }, [loadData]);
 
   const tierSections = useMemo(
-    () => buildTierSections(entries, EVENT_CONFIG.bulkGridThreshold),
-    [entries]
+    () => buildTierSections(entries, EVENT_CONFIG.bulkGridThreshold, language),
+    [entries, language]
   );
 
   useEffect(() => {
@@ -124,11 +161,11 @@ export default function App() {
     (rawQuery: string, shouldScrollToResult = false) => {
       const trimmed = rawQuery.trim();
       if (!trimmed) {
-        setValidationMessage('Vui lòng nhập mã số phiếu của bạn để tra cứu.');
+        setHasEmptyValidationError(true);
         return;
       }
 
-      setValidationMessage(null);
+      setHasEmptyValidationError(false);
       const matches = lookupTicket(entries, trimmed);
       setLookupResult({
         query: trimmed,
@@ -148,14 +185,14 @@ export default function App() {
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
-    if (validationMessage) {
-      setValidationMessage(null);
+    if (hasEmptyValidationError) {
+      setHasEmptyValidationError(false);
     }
   };
 
   const handleClear = () => {
     setQuery('');
-    setValidationMessage(null);
+    setHasEmptyValidationError(false);
     setLookupResult(null);
   };
 
@@ -176,6 +213,17 @@ export default function App() {
     });
   };
 
+  const lastUpdatedText = lastUpdatedAt ? formatClockTime(lastUpdatedAt, language) : '';
+  const validationMessage = hasEmptyValidationError ? t.emptyValidation : null;
+  const fetchErrorMessage =
+    fetchError?.kind === 'http'
+      ? t.fetchHttpError(fetchError.status)
+      : fetchError?.kind === 'custom'
+      ? fetchError.message
+      : fetchError?.kind === 'generic'
+      ? t.fetchGenericError
+      : null;
+
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-slate-900">
       <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10 lg:px-8">
@@ -183,6 +231,9 @@ export default function App() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center lg:gap-10">
           <div className="lg:col-span-5">
             <EventHeader
+              language={language}
+              onLanguageChange={handleLanguageChange}
+              t={t}
               announcedCount={entries.length}
               sourceMode={sourceMode}
               lastUpdatedText={lastUpdatedText}
@@ -191,6 +242,7 @@ export default function App() {
 
           <div className="lg:col-span-7">
             <TicketLookupBox
+              t={t}
               query={query}
               onQueryChange={handleQueryChange}
               onSubmit={() => executeLookup(query, false)}
@@ -204,16 +256,19 @@ export default function App() {
 
         <main className="mt-6 space-y-8 sm:mt-8">
           {/* Thông báo lỗi tải dữ liệu CSV (nếu có) */}
-          {fetchError && (
+          {fetchErrorMessage && (
             <div
               role="alert"
               className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-rose-900 sm:flex-row sm:items-center sm:p-5"
             >
               <div className="flex items-start gap-3">
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#C81E3A]" aria-hidden="true" />
+                <AlertCircle
+                  className="mt-0.5 h-5 w-5 shrink-0 text-[#C81E3A]"
+                  aria-hidden="true"
+                />
                 <div>
-                  <p className="text-sm font-semibold">Không thể cập nhật dữ liệu từ Google Sheets</p>
-                  <p className="mt-0.5 text-sm text-rose-800/90">{fetchError}</p>
+                  <p className="text-sm font-semibold">{t.fetchErrorTitle}</p>
+                  <p className="mt-0.5 text-sm text-rose-800/90">{fetchErrorMessage}</p>
                 </div>
               </div>
               <button
@@ -226,7 +281,7 @@ export default function App() {
                   className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                <span>Thử lại</span>
+                <span>{t.retryButton}</span>
               </button>
             </div>
           )}
@@ -235,6 +290,8 @@ export default function App() {
           <div ref={resultAnchorRef}>
             {lookupResult && (
               <LookupResultCard
+                language={language}
+                t={t}
                 result={lookupResult}
                 isRefreshing={isRefreshing}
                 onRefresh={handleRefresh}
@@ -247,7 +304,7 @@ export default function App() {
           {isLoading ? (
             <div
               aria-busy="true"
-              aria-label="Đang tải danh sách kết quả"
+              aria-label={t.loadingAria}
               className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6"
             >
               <div className="h-5 w-48 animate-pulse rounded bg-slate-200" />
@@ -259,6 +316,8 @@ export default function App() {
             </div>
           ) : (
             <PrizeBoard
+              language={language}
+              t={t}
               sections={tierSections}
               totalEntries={entries.length}
               selectedTier={selectedTier}
@@ -272,9 +331,7 @@ export default function App() {
         </main>
 
         <footer className="mt-12 border-t border-slate-200/80 pt-6 text-center text-xs text-slate-500">
-          <p>
-            Kết quả được đối chiếu trực tiếp từ danh sách chính thức của Ban Tổ Chức.
-          </p>
+          <p>{t.footerDisclaimer}</p>
         </footer>
       </div>
     </div>
