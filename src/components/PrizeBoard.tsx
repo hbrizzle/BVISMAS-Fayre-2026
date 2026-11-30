@@ -1,17 +1,13 @@
-import { CheckCircle2, Clock, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { AppTranslations } from '../i18n/translations';
 import type { DrawEntry, Language, TierSection } from '../types/draw';
-import {
-  getLocalizedPrizeName,
-  isClaimedStatus,
-  localizeStatus,
-  matchTicketCode,
-} from '../utils/drawLogic';
+import { getLocalizedPrizeName, matchTicketCode } from '../utils/drawLogic';
 
 interface PrizeBoardProps {
   language: Language;
   t: AppTranslations;
   sections: TierSection[];
+  autoTranslations: Record<string, string>;
   totalEntries: number;
   selectedTier: string;
   onSelectTier: (tier: string) => void;
@@ -27,6 +23,7 @@ export function PrizeBoard({
   language,
   t,
   sections,
+  autoTranslations,
   totalEntries,
   selectedTier,
   onSelectTier,
@@ -135,6 +132,7 @@ export function PrizeBoard({
               language={language}
               t={t}
               section={section}
+              autoTranslations={autoTranslations}
               activeQuery={activeQuery}
               onSelectTicket={onSelectTicket}
             />
@@ -149,6 +147,7 @@ interface TierSectionBlockProps {
   language: Language;
   t: AppTranslations;
   section: TierSection;
+  autoTranslations: Record<string, string>;
   activeQuery: string | null;
   onSelectTicket: (entry: DrawEntry) => void;
 }
@@ -157,6 +156,7 @@ function TierSectionBlock({
   language,
   t,
   section,
+  autoTranslations,
   activeQuery,
   onSelectTicket,
 }: TierSectionBlockProps) {
@@ -199,9 +199,7 @@ function TierSectionBlock({
           }
         >
           {section.entries.map((entry, idx) => {
-            const claimed = isClaimedStatus(entry.status);
-            const displayPrize = getLocalizedPrizeName(entry, language);
-            const displayStatus = localizeStatus(entry.status, language);
+            const displayPrize = getLocalizedPrizeName(entry, language, autoTranslations);
             const isHighlighted = Boolean(
               activeQuery && matchTicketCode(activeQuery, entry.ticketCode)
             );
@@ -215,7 +213,7 @@ function TierSectionBlock({
                 key={entry.id}
                 type="button"
                 onClick={() => onSelectTicket(entry)}
-                className={`flex min-h-[68px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-slate-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C81E3A] sm:px-6 cursor-pointer ${lgBorderClasses} ${
+                className={`flex min-h-[64px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-slate-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C81E3A] sm:px-6 cursor-pointer ${lgBorderClasses} ${
                   isHighlighted ? 'bg-amber-50/80 hover:bg-amber-50' : ''
                 }`}
               >
@@ -235,18 +233,6 @@ function TierSectionBlock({
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900 sm:text-[15px]">
                       {displayPrize}
-                    </p>
-                    <p
-                      className={`mt-0.5 inline-flex items-center gap-1 text-xs font-medium ${
-                        claimed ? 'text-emerald-700' : 'text-slate-500'
-                      }`}
-                    >
-                      {claimed ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      )}
-                      <span>{displayStatus}</span>
                     </p>
                   </div>
                 </div>
@@ -277,8 +263,6 @@ function TierSectionBlock({
                 className="grid grid-cols-4 gap-2 sm:gap-2.5 md:grid-cols-6"
               >
                 {group.entries.map((entry) => {
-                  const claimed = isClaimedStatus(entry.status);
-                  const displayStatus = localizeStatus(entry.status, language);
                   const isHighlighted = Boolean(
                     activeQuery && matchTicketCode(activeQuery, entry.ticketCode)
                   );
@@ -291,24 +275,15 @@ function TierSectionBlock({
                       aria-label={t.ticketTileAria(
                         entry.ticketCode,
                         section.displayTier,
-                        group.prizeName,
-                        displayStatus
+                        group.prizeName
                       )}
                       className={`relative flex min-h-[44px] items-center justify-center rounded-xl border font-mono text-sm font-semibold tracking-wide tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C81E3A] sm:text-[15px] cursor-pointer ${
                         isHighlighted
                           ? 'border-[#C81E3A] bg-[#C81E3A] text-white shadow-sm'
-                          : claimed
-                          ? 'border-emerald-200/80 bg-emerald-50/40 text-slate-800 hover:border-emerald-300 hover:bg-emerald-50'
                           : 'border-slate-200/90 bg-[#F9FAFB] text-slate-900 hover:border-slate-300 hover:bg-slate-100'
                       }`}
                     >
                       <span>{entry.ticketCode}</span>
-                      {claimed && !isHighlighted && (
-                        <CheckCircle2
-                          className="absolute right-1.5 top-1.5 h-3 w-3 text-emerald-600"
-                          aria-hidden="true"
-                        />
-                      )}
                     </button>
                   );
                 })}
@@ -318,11 +293,6 @@ function TierSectionBlock({
 
           {/* Chú thích nhỏ gọn cho lưới ô số */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-500 sm:px-6">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-              <span>{t.claimedLegend}</span>
-            </span>
-            <span aria-hidden="true">·</span>
             <span>{t.tapForDetailsLegend}</span>
           </div>
         </div>

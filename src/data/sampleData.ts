@@ -17,7 +17,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Grand Prize',
     prizeName: 'Xe máy Honda SH 160i Phiên bản Đặc biệt',
     prizeNameEn: 'Honda SH 160i Special Edition Motorbike',
-    status: 'Chưa nhận',
   },
 
   // Giải Nhất (2 giải)
@@ -28,7 +27,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'First Prize',
     prizeName: 'iPhone 16 Pro Max 256GB Titan Sa Mạc',
     prizeNameEn: 'iPhone 16 Pro Max 256GB Desert Titanium',
-    status: 'Đã trao',
   },
   {
     id: 'sample-3',
@@ -37,7 +35,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'First Prize',
     prizeName: 'iPhone 16 Pro Max 256GB Titan Sa Mạc',
     prizeNameEn: 'iPhone 16 Pro Max 256GB Desert Titanium',
-    status: 'Chưa nhận',
   },
 
   // Giải Nhì (3 giải)
@@ -48,7 +45,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Second Prize',
     prizeName: 'Smart TV OLED 55 inch 4K',
     prizeNameEn: '55-inch 4K OLED Smart TV',
-    status: 'Đã trao',
   },
   {
     id: 'sample-5',
@@ -57,7 +53,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Second Prize',
     prizeName: 'Smart TV OLED 55 inch 4K',
     prizeNameEn: '55-inch 4K OLED Smart TV',
-    status: 'Chưa nhận',
   },
   {
     id: 'sample-6',
@@ -66,7 +61,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Second Prize',
     prizeName: 'Smart TV OLED 55 inch 4K',
     prizeNameEn: '55-inch 4K OLED Smart TV',
-    status: 'Chưa nhận',
   },
 
   // Giải Ba (5 giải)
@@ -77,7 +71,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Third Prize',
     prizeName: 'Máy lọc không khí Dyson Purifier',
     prizeNameEn: 'Dyson Air Purifier',
-    status: 'Đã trao',
   },
   {
     id: 'sample-8',
@@ -86,7 +79,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Third Prize',
     prizeName: 'Máy lọc không khí Dyson Purifier',
     prizeNameEn: 'Dyson Air Purifier',
-    status: 'Đã trao',
   },
   {
     id: 'sample-9',
@@ -95,7 +87,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Third Prize',
     prizeName: 'Nồi chiên không dầu Philips XXL',
     prizeNameEn: 'Philips XXL Airfryer',
-    status: 'Chưa nhận',
   },
   {
     id: 'sample-10',
@@ -104,7 +95,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Third Prize',
     prizeName: 'Nồi chiên không dầu Philips XXL',
     prizeNameEn: 'Philips XXL Airfryer',
-    status: 'Chưa nhận',
   },
   {
     id: 'sample-11',
@@ -113,7 +103,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Third Prize',
     prizeName: 'Nồi chiên không dầu Philips XXL',
     prizeNameEn: 'Philips XXL Airfryer',
-    status: 'Đã trao',
   },
 
   // 30 Giải Khuyến Khích (3 nhóm quà)
@@ -128,7 +117,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Consolation Prize',
     prizeName: 'Bình giữ nhiệt Lock&Lock 750ml',
     prizeNameEn: 'Lock&Lock 750ml Insulated Tumbler',
-    status: idx % 3 === 0 ? 'Đã trao' : 'Chưa nhận',
   })),
 
   // Nhóm 2: 10 giải Voucher mua sắm 500.000đ
@@ -142,7 +130,6 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Consolation Prize',
     prizeName: 'Voucher mua sắm 500.000đ',
     prizeNameEn: '500,000 VND Shopping Voucher',
-    status: idx % 2 === 0 ? 'Chưa nhận' : 'Đã trao',
   })),
 
   // Nhóm 3: 8 giải Bộ ấm trà gốm sứ Minh Long
@@ -156,6 +143,5 @@ export const SAMPLE_DRAW_ENTRIES: DrawEntry[] = [
     tierEn: 'Consolation Prize',
     prizeName: 'Bộ ấm trà gốm sứ Minh Long',
     prizeNameEn: 'Minh Long Porcelain Tea Set',
-    status: idx < 3 ? 'Đã trao' : 'Chưa nhận',
   })),
 ];

@@ -1,19 +1,15 @@
 import { useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import { CheckCircle2, Clock, RefreshCw, SearchX, Trophy, X } from 'lucide-react';
+import { RefreshCw, SearchX, Trophy, X } from 'lucide-react';
 import type { AppTranslations } from '../i18n/translations';
 import type { Language, LookupResult } from '../types/draw';
-import {
-  getLocalizedPrizeName,
-  getLocalizedTier,
-  isClaimedStatus,
-  localizeStatus,
-} from '../utils/drawLogic';
+import { getLocalizedPrizeName, getLocalizedTier } from '../utils/drawLogic';
 
 interface LookupResultCardProps {
   language: Language;
   t: AppTranslations;
   result: LookupResult;
+  autoTranslations: Record<string, string>;
   isRefreshing: boolean;
   onRefresh: () => void;
   onDismiss: () => void;
@@ -23,6 +19,7 @@ export function LookupResultCard({
   language,
   t,
   result,
+  autoTranslations,
   isRefreshing,
   onRefresh,
   onDismiss,
@@ -100,15 +97,13 @@ export function LookupResultCard({
 
         <div className="mt-5 divide-y divide-amber-200/70">
           {result.entries.map((entry) => {
-            const claimed = isClaimedStatus(entry.status);
-            const displayTier = getLocalizedTier(entry, language);
-            const displayPrize = getLocalizedPrizeName(entry, language);
-            const displayStatus = localizeStatus(entry.status, language);
+            const displayTier = getLocalizedTier(entry, language, autoTranslations);
+            const displayPrize = getLocalizedPrizeName(entry, language, autoTranslations);
 
             return (
               <div
                 key={entry.id}
-                className="grid grid-cols-1 gap-4 py-4 first:pt-0 last:pb-0 sm:grid-cols-2 lg:grid-cols-4"
+                className="grid grid-cols-1 gap-4 py-4 first:pt-0 last:pb-0 sm:grid-cols-3"
               >
                 <div>
                   <p className="text-xs font-medium text-slate-500">{t.ticketNumberLabel}</p>
@@ -125,22 +120,6 @@ export function LookupResultCard({
                 <div>
                   <p className="text-xs font-medium text-slate-500">{t.prizeNameLabel}</p>
                   <p className="mt-1 text-base font-semibold text-slate-900">{displayPrize}</p>
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium text-slate-500">{t.claimStatusLabel}</p>
-                  <p
-                    className={`mt-1 inline-flex items-center gap-1.5 text-sm font-semibold ${
-                      claimed ? 'text-emerald-700' : 'text-amber-800'
-                    }`}
-                  >
-                    {claimed ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{displayStatus}</span>
-                  </p>
                 </div>
               </div>
             );

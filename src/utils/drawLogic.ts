@@ -113,9 +113,12 @@ export function parseCsvRows(csvText: string): string[][] {
 }
 
 /**
- * Chuyển nội dung CSV (dòng 1 là tiêu đề) thành danh sách DrawEntry.
- * - Cột A = Mã số, Cột B = Hạng giải, Cột C = Phần quà, Cột D = Trạng thái.
- * - Tùy chọn: Cột E = Hạng giải (EN), Cột F = Phần quà (EN).
+ * Chuyển nội dung CSV (dòng 1 là tiêu đề) thành danh sách DrawEntry theo cấu trúc 5 cột:
+ * - Cột A = Mã số phiếu
+ * - Cột B = Hạng giải (Tiếng Việt)
+ * - Cột C = Tên phần quà (Tiếng Việt)
+ * - Cột D = Hạng giải (Tiếng Anh - tùy chọn)
+ * - Cột E = Tên phần quà (Tiếng Anh - tùy chọn)
  * Bỏ qua các dòng trống Cột A.
  */
 export function parseDrawCsv(csvText: string): DrawEntry[] {
@@ -130,16 +133,14 @@ export function parseDrawCsv(csvText: string): DrawEntry[] {
 
     const tier = (row[1] ?? '').trim() || 'Giải thưởng khác';
     const prizeName = (row[2] ?? '').trim() || 'Phần quà sự kiện';
-    const status = (row[3] ?? '').trim() || 'Chưa nhận';
-    const tierEn = (row[4] ?? '').trim();
-    const prizeNameEn = (row[5] ?? '').trim();
+    const tierEn = (row[3] ?? '').trim();
+    const prizeNameEn = (row[4] ?? '').trim();
 
     entries.push({
       id: `row-${i}-${ticketCode}`,
       ticketCode,
       tier,
       prizeName,
-      status,
       ...(tierEn ? { tierEn } : {}),
       ...(prizeNameEn ? { prizeNameEn } : {}),
     });
@@ -149,70 +150,106 @@ export function parseDrawCsv(csvText: string): DrawEntry[] {
 }
 
 /**
- * Lấy tên hạng giải hiển thị theo ngôn ngữ (ưu tiên Cột E khi chọn EN, fallback về Cột B).
+ * Bộ từ điển chuẩn hóa & dịch chính xác các hạng giải phổ biến (Tầng ưu tiên 2).
+ * Không phân biệt chữ hoa/thường và tự động gộp khoảng trắng thừa.
  */
-export function getLocalizedTier(entry: DrawEntry, language: Language): string {
-  if (language === 'en' && entry.tierEn?.trim()) {
-    return entry.tierEn.trim();
-  }
-  return entry.tier;
+const TIER_DICTIONARY_VI_TO_EN: Record<string, string> = {
+  'giải đặc biệt': 'Grand Prize',
+  'giai dac biet': 'Grand Prize',
+  'giải nhất': '1st Prize',
+  'giai nhat': '1st Prize',
+  'giải 1': '1st Prize',
+  'giai 1': '1st Prize',
+  'giải nhì': '2nd Prize',
+  'giai nhi': '2nd Prize',
+  'giải 2': '2nd Prize',
+  'giai 2': '2nd Prize',
+  'giải ba': '3rd Prize',
+  'giai ba': '3rd Prize',
+  'giải 3': '3rd Prize',
+  'giai 3': '3rd Prize',
+  'giải tư': '4th Prize',
+  'giai tu': '4th Prize',
+  'giải 4': '4th Prize',
+  'giai 4': '4th Prize',
+  'giải năm': '5th Prize',
+  'giai nam': '5th Prize',
+  'giải 5': '5th Prize',
+  'giai 5': '5th Prize',
+  'giải sáu': '6th Prize',
+  'giai sau': '6th Prize',
+  'giải 6': '6th Prize',
+  'giai 6': '6th Prize',
+  'giải khuyến khích': 'Consolation Prize',
+  'giai khuyen khich': 'Consolation Prize',
+};
+
+/**
+ * Tra cứu tên hạng giải tiếng Việt trong bộ từ điển chuẩn sang tiếng Anh.
+ * Trả về null nếu hạng giải không nằm trong danh sách định sẵn.
+ */
+export function translateTierFromDictionary(rawTier: string): string | null {
+  const normalized = rawTier.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!normalized) return null;
+  return TIER_DICTIONARY_VI_TO_EN[normalized] ?? null;
 }
 
 /**
- * Lấy tên phần quà hiển thị theo ngôn ngữ (ưu tiên Cột F khi chọn EN, fallback về Cột C).
+ * Giải quyết tên hạng giải hiển thị theo 3 tầng ưu tiên khi ở chế độ EN:
+ * 1) Cột D có sẵn từ Google Sheets (tierEn)
+ * 2) Từ điển hạng giải tiếng Việt chuẩn (translateTierFromDictionary)
+ * 3) Bản dịch tự động đã lưu trong cache (autoTranslations)
+ * Fallback cuối cùng: giữ nguyên chữ gốc (Cột B).
  */
-export function getLocalizedPrizeName(entry: DrawEntry, language: Language): string {
-  if (language === 'en' && entry.prizeNameEn?.trim()) {
+export function resolveLocalizedTier(
+  tier: string,
+  tierEn: string | undefined,
+  language: Language,
+  autoTranslations?: Record<string, string>
+): string {
+  if (language !== 'en') return tier;
+  if (tierEn?.trim()) return tierEn.trim();
+
+  const dictTranslation = translateTierFromDictionary(tier);
+  if (dictTranslation) return dictTranslation;
+
+  const auto = autoTranslations?.[tier.trim()];
+  if (auto?.trim()) return auto.trim();
+
+  return tier;
+}
+
+/**
+ * Lấy tên hạng giải hiển thị theo ngôn ngữ (áp dụng đủ 3 tầng ưu tiên khi chọn EN).
+ */
+export function getLocalizedTier(
+  entry: DrawEntry,
+  language: Language,
+  autoTranslations?: Record<string, string>
+): string {
+  return resolveLocalizedTier(entry.tier, entry.tierEn, language, autoTranslations);
+}
+
+/**
+ * Lấy tên phần quà hiển thị theo ngôn ngữ:
+ * 1) Cột E có sẵn từ Google Sheets (prizeNameEn)
+ * 2) Bản dịch tự động đã lưu trong cache (autoTranslations)
+ * Fallback: giữ nguyên chữ gốc (Cột C).
+ */
+export function getLocalizedPrizeName(
+  entry: DrawEntry,
+  language: Language,
+  autoTranslations?: Record<string, string>
+): string {
+  if (language !== 'en') return entry.prizeName;
+  if (entry.prizeNameEn?.trim()) {
     return entry.prizeNameEn.trim();
   }
+  const auto = autoTranslations?.[entry.prizeName.trim()];
+  if (auto?.trim()) {
+    return auto.trim();
+  }
   return entry.prizeName;
-}
-
-/**
- * Kiểm tra trạng thái đã trao / đã nhận thưởng để hiển thị ký hiệu trực quan phù hợp.
- */
-export function isClaimedStatus(status: string): boolean {
-  const normalized = status.trim();
-  if (/^(unclaimed|pending|not\s*claimed)/i.test(normalized)) {
-    return false;
-  }
-  if (/chưa\s*(trao|nhận|lĩnh)|chua\s*(trao|nhan|linh)|chờ\s*nhận|cho\s*nhan/i.test(normalized)) {
-    return false;
-  }
-  return /đã\s*(trao|nhận|lĩnh)|da\s*(trao|nhan|linh)|claimed|received|collected|done/i.test(
-    normalized
-  );
-}
-
-/**
- * Kiểm tra trạng thái chưa nhận thưởng phổ biến.
- */
-export function isUnclaimedStatus(status: string): boolean {
-  const normalized = status.trim();
-  return /chưa\s*(trao|nhận|lĩnh)|chua\s*(trao|nhan|linh)|đang\s*chờ\s*nhận|chờ\s*nhận|cho\s*nhan|unclaimed|not\s*claimed|pending/i.test(
-    normalized
-  );
-}
-
-/**
- * Tự động dịch các trạng thái nhận quà phổ biến ở Cột D khi chuyển ngôn ngữ.
- */
-export function localizeStatus(status: string, language: Language): string {
-  const trimmed = status.trim();
-  if (!trimmed) {
-    return language === 'en' ? 'Unclaimed' : 'Chưa nhận';
-  }
-
-  if (language === 'en') {
-    if (isClaimedStatus(trimmed)) return 'Claimed';
-    if (isUnclaimedStatus(trimmed)) return 'Unclaimed';
-    return trimmed;
-  }
-
-  // Khi đang ở tiếng Việt nhưng ô CSV ghi sẵn tiếng Anh phổ biến
-  if (/^(claimed|received|collected)$/i.test(trimmed)) return 'Đã nhận';
-  if (/^(unclaimed|not\s*claimed|pending)$/i.test(trimmed)) return 'Chưa nhận';
-  return trimmed;
 }
 
 /**
@@ -220,13 +257,14 @@ export function localizeStatus(status: string, language: Language): string {
  */
 const TIER_PRIORITY_KEYWORDS: Array<{ pattern: RegExp; rank: number }> = [
   { pattern: /đặc\s*biệt|dac\s*biet|grand|special/i, rank: 1 },
-  { pattern: /giải\s*nhất|giai\s*nhat|first|1st|\bnhất\b/i, rank: 2 },
-  { pattern: /giải\s*nhì|giai\s*nhi|second|2nd|\bnhì\b/i, rank: 3 },
-  { pattern: /giải\s*ba|giai\s*ba|third|3rd|\bba\b/i, rank: 4 },
-  { pattern: /giải\s*tư|giai\s*tu|fourth|4th|\btư\b/i, rank: 5 },
-  { pattern: /giải\s*năm|giai\s*nam|fifth|5th/i, rank: 6 },
-  { pattern: /may\s*mắn|lucky/i, rank: 7 },
-  { pattern: /khuyến\s*khích|khuyen\s*khich|consolation/i, rank: 8 },
+  { pattern: /giải\s*(?:nhất|1\b)|giai\s*(?:nhat|1\b)|first|1st|\bnhất\b/i, rank: 2 },
+  { pattern: /giải\s*(?:nhì|2\b)|giai\s*(?:nhi|2\b)|second|2nd/i, rank: 3 },
+  { pattern: /giải\s*(?:ba|3\b)|giai\s*(?:ba|3\b)|third|3rd|\bba\b/i, rank: 4 },
+  { pattern: /giải\s*(?:tư|4\b)|giai\s*(?:tu|4\b)|fourth|4th/i, rank: 5 },
+  { pattern: /giải\s*(?:năm|5\b)|giai\s*(?:nam|5\b)|fifth|5th/i, rank: 6 },
+  { pattern: /giải\s*(?:sáu|6\b)|giai\s*(?:sau|6\b)|sixth|6th/i, rank: 7 },
+  { pattern: /may\s*mắn|lucky/i, rank: 8 },
+  { pattern: /khuyến\s*khích|khuyen\s*khich|consolation/i, rank: 9 },
 ];
 
 export function getTierRank(tierName: string): number {
@@ -270,7 +308,8 @@ export function compareTicketCodes(a: string, b: string): number {
 export function buildTierSections(
   entries: DrawEntry[],
   bulkThreshold: number = 10,
-  language: Language = 'vi'
+  language: Language = 'vi',
+  autoTranslations?: Record<string, string>
 ): TierSection[] {
   const orderedTiers = getOrderedTierNames(entries);
 
@@ -280,10 +319,12 @@ export function buildTierSections(
       .sort((a, b) => compareTicketCodes(a.ticketCode, b.ticketCode));
 
     const firstWithEnTier = tierEntries.find((entry) => Boolean(entry.tierEn?.trim()));
-    const displayTier =
-      language === 'en' && firstWithEnTier?.tierEn?.trim()
-        ? firstWithEnTier.tierEn.trim()
-        : tier;
+    const displayTier = resolveLocalizedTier(
+      tier,
+      firstWithEnTier?.tierEn,
+      language,
+      autoTranslations
+    );
 
     const isBulkGrid = tierEntries.length >= bulkThreshold;
     const prizeGroups: PrizeNameGroup[] = [];
@@ -291,7 +332,7 @@ export function buildTierSections(
     if (isBulkGrid) {
       const groupMap = new Map<string, DrawEntry[]>();
       for (const entry of tierEntries) {
-        const localizedPrize = getLocalizedPrizeName(entry, language);
+        const localizedPrize = getLocalizedPrizeName(entry, language, autoTranslations);
         const list = groupMap.get(localizedPrize) ?? [];
         list.push(entry);
         groupMap.set(localizedPrize, list);

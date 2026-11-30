@@ -23,7 +23,6 @@ export interface AppTranslations {
   ticketNumberLabel: string;
   prizeTierLabel: string;
   prizeNameLabel: string;
-  claimStatusLabel: string;
   claimInstructions: string;
   notFoundHeadingBefore: string;
   notFoundHeadingAfter: string;
@@ -41,9 +40,8 @@ export interface AppTranslations {
   emptyListDescription: string;
   tierCountLabel: (count: number) => string;
   groupWinnerCountLabel: (count: number) => string;
-  claimedLegend: string;
   tapForDetailsLegend: string;
-  ticketTileAria: (code: string, tier: string, prize: string, status: string) => string;
+  ticketTileAria: (code: string, tier: string, prize: string) => string;
   loadingAria: string;
   fetchErrorTitle: string;
   fetchHttpError: (status: number) => string;
@@ -74,7 +72,6 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     ticketNumberLabel: 'Mã số phiếu',
     prizeTierLabel: 'Hạng giải',
     prizeNameLabel: 'Tên phần quà',
-    claimStatusLabel: 'Trạng thái nhận quà',
     claimInstructions:
       'Quý khách vui lòng mang theo cuống phiếu gốc có mã số khớp với kết quả trên đến bàn Lễ tân / Ban tổ chức để làm thủ tục nhận quà.',
     notFoundHeadingBefore: 'Mã phiếu',
@@ -87,8 +84,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     refreshButton: 'Cập nhật mới nhất',
     refreshingButton: 'Đang cập nhật...',
     announcedListHeading: 'Danh sách kết quả đã công bố',
-    announcedListHint:
-      'Chạm vào bất kỳ mã số nào bên dưới để xem chi tiết phần quà và trạng thái nhận giải.',
+    announcedListHint: 'Chạm vào bất kỳ mã số nào bên dưới để xem chi tiết phần quà.',
     filterGroupAria: 'Lọc kết quả theo hạng giải',
     allTiersLabel: 'Tất cả',
     emptyListTitle: 'Chưa có kết quả nào được công bố',
@@ -96,9 +92,8 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       'Ban tổ chức sẽ cập nhật liên tục ngay khi bắt đầu quay số. Vui lòng bấm Cập nhật mới nhất sau ít phút.',
     tierCountLabel: (count) => `${count} giải`,
     groupWinnerCountLabel: (count) => `${count} mã trúng`,
-    claimedLegend: 'Đã trao quà',
     tapForDetailsLegend: 'Bấm vào mã số để tra chi tiết',
-    ticketTileAria: (code, tier, prize, status) => `Mã số ${code}, ${tier}, ${prize}, ${status}`,
+    ticketTileAria: (code, tier, prize) => `Mã số ${code}, ${tier}, ${prize}`,
     loadingAria: 'Đang tải danh sách kết quả',
     fetchErrorTitle: 'Không thể cập nhật dữ liệu từ Google Sheets',
     fetchHttpError: (status) => `Không thể tải dữ liệu (mã lỗi ${status}).`,
@@ -127,7 +122,6 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     ticketNumberLabel: 'Ticket Number',
     prizeTierLabel: 'Prize Tier',
     prizeNameLabel: 'Prize',
-    claimStatusLabel: 'Claim Status',
     claimInstructions:
       'Please bring your original raffle ticket stub matching the winning number above to the Reception Desk / Event Organizers to claim your prize.',
     notFoundHeadingBefore: 'Ticket',
@@ -140,7 +134,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     refreshButton: 'Refresh',
     refreshingButton: 'Refreshing...',
     announcedListHeading: 'Announced Results',
-    announcedListHint: 'Tap any ticket number below to view prize details and claim status.',
+    announcedListHint: 'Tap any ticket number below to view prize details.',
     filterGroupAria: 'Filter results by prize tier',
     allTiersLabel: 'All',
     emptyListTitle: 'No results announced yet',
@@ -148,9 +142,8 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       'Winning numbers will be posted live once the draw begins. Please tap Refresh again shortly.',
     tierCountLabel: (count) => (count === 1 ? '1 prize' : `${count} prizes`),
     groupWinnerCountLabel: (count) => (count === 1 ? '1 winner' : `${count} winners`),
-    claimedLegend: 'Claimed',
     tapForDetailsLegend: 'Tap a number for details',
-    ticketTileAria: (code, tier, prize, status) => `Ticket ${code}, ${tier}, ${prize}, ${status}`,
+    ticketTileAria: (code, tier, prize) => `Ticket ${code}, ${tier}, ${prize}`,
     loadingAria: 'Loading raffle results',
     fetchErrorTitle: 'Unable to load results from Google Sheets',
     fetchHttpError: (status) => `Unable to load data (HTTP ${status}).`,

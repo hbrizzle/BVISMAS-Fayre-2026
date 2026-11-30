@@ -6,12 +6,11 @@ import {
   getLocalizedPrizeName,
   getLocalizedTier,
   getOrderedTierNames,
-  isClaimedStatus,
-  localizeStatus,
   lookupTicket,
   matchTicketCode,
   normalizeTicketCode,
   parseDrawCsv,
+  translateTierFromDictionary,
 } from './drawLogic';
 import { SAMPLE_DRAW_ENTRIES } from '../data/sampleData';
 
@@ -43,13 +42,13 @@ test('normalizeTicketCode and matchTicketCode handle whitespace, case, and leadi
   assert.equal(matchTicketCode('   ', '005'), false);
 });
 
-test('parseDrawCsv parses 4 columns, quoted commas, BOM, and skips empty Column A rows', () => {
+test('parseDrawCsv parses 3 required columns (A-C), quoted commas, BOM, and skips empty Column A rows', () => {
   const csv = [
-    '\uFEFFMã số,Hạng giải,Phần quà,Trạng thái',
-    '005,Giải Đặc Biệt,"Voucher 1,000,000đ ""VIP""",Chưa nhận',
-    ' ,Giải Nhất,iPhone 16,Đã trao',
-    ',Giải Nhì,TV 55 inch,Chưa nhận',
-    '042,Giải Nhất,iPhone 16 Pro Max,Đã trao',
+    '\uFEFFMã số,Hạng giải,Phần quà',
+    '005,Giải Đặc Biệt,"Voucher 1,000,000đ ""VIP"""',
+    ' ,Giải Nhất,iPhone 16',
+    ',Giải Nhì,TV 55 inch',
+    '042,Giải Nhất,iPhone 16 Pro Max',
   ].join('\r\n');
 
   const parsed = parseDrawCsv(csv);
@@ -57,35 +56,68 @@ test('parseDrawCsv parses 4 columns, quoted commas, BOM, and skips empty Column 
   assert.equal(parsed[0].ticketCode, '005');
   assert.equal(parsed[0].tier, 'Giải Đặc Biệt');
   assert.equal(parsed[0].prizeName, 'Voucher 1,000,000đ "VIP"');
-  assert.equal(parsed[0].status, 'Chưa nhận');
   assert.equal(parsed[0].tierEn, undefined);
   assert.equal(parsed[0].prizeNameEn, undefined);
   assert.equal(parsed[1].ticketCode, '042');
-  assert.equal(parsed[1].status, 'Đã trao');
+  assert.equal(parsed[1].prizeName, 'iPhone 16 Pro Max');
 });
 
-test('parseDrawCsv supports optional Columns E and F and falls back to Columns B and C when blank', () => {
+test('parseDrawCsv supports 5-column layout (A-E) with 3-tier EN priority: Columns D/E > dictionary > auto-cache > B/C', () => {
   const csv = [
-    'Mã số,Hạng giải,Phần quà,Trạng thái,Tier EN,Prize EN',
-    '001,Giải Đặc Biệt,Chuyến nghỉ dưỡng Phú Quốc,Chưa nhận quà,Grand Prize,Phu Quoc Resort Getaway',
-    '002,Giải Nhất,Tai nghe Sony WH-1000XM5,Đã trao giải,,',
-    '003,Giải Nhì,Loa Marshall,Chưa nhận,Second Prize,',
+    'Mã số,Hạng giải,Phần quà,Hạng giải EN,Phần quà EN',
+    '001,Giải Đặc Biệt,Chuyến nghỉ dưỡng Phú Quốc,Custom Grand Prize,Phu Quoc Resort Getaway',
+    '002,  giải   NHẤT ,Tai nghe Sony WH-1000XM5,,',
+    '003,Giải Nhì,Loa Marshall,Second Prize Custom,',
+    '004,Giải Bất Ngờ,1 con gấu bông,,',
   ].join('\n');
 
   const parsed = parseDrawCsv(csv);
-  assert.equal(parsed.length, 3);
+  assert.equal(parsed.length, 4);
 
-  assert.equal(getLocalizedTier(parsed[0], 'en'), 'Grand Prize');
-  assert.equal(getLocalizedPrizeName(parsed[0], 'en'), 'Phu Quoc Resort Getaway');
-  assert.equal(getLocalizedTier(parsed[0], 'vi'), 'Giải Đặc Biệt');
+  const autoCache = {
+    'Tai nghe Sony WH-1000XM5': 'Sony WH-1000XM5 Headphones',
+    'Giải Bất Ngờ': 'Surprise Prize',
+    '1 con gấu bông': '1 Teddy Bear',
+  };
 
-  // Fallback to B and C when E and F are empty
-  assert.equal(getLocalizedTier(parsed[1], 'en'), 'Giải Nhất');
+  // Tier 1: Sheet Columns D & E always take highest priority
+  assert.equal(getLocalizedTier(parsed[0], 'en', autoCache), 'Custom Grand Prize');
+  assert.equal(getLocalizedPrizeName(parsed[0], 'en', autoCache), 'Phu Quoc Resort Getaway');
+  assert.equal(getLocalizedTier(parsed[0], 'vi', autoCache), 'Giải Đặc Biệt');
+
+  // Tier 2: Column D blank -> dictionary maps "  giải   NHẤT " -> "1st Prize"; Column E blank -> autoCache
+  assert.equal(getLocalizedTier(parsed[1], 'en', autoCache), '1st Prize');
+  assert.equal(getLocalizedPrizeName(parsed[1], 'en', autoCache), 'Sony WH-1000XM5 Headphones');
+  // Without cache -> graceful fallback to Column C original
   assert.equal(getLocalizedPrizeName(parsed[1], 'en'), 'Tai nghe Sony WH-1000XM5');
 
-  // Mixed: E present, F empty -> uses E and falls back to C
-  assert.equal(getLocalizedTier(parsed[2], 'en'), 'Second Prize');
-  assert.equal(getLocalizedPrizeName(parsed[2], 'en'), 'Loa Marshall');
+  // Mixed: Column D present overrides dictionary, Column E blank falls back to Column C
+  assert.equal(getLocalizedTier(parsed[2], 'en', autoCache), 'Second Prize Custom');
+  assert.equal(getLocalizedPrizeName(parsed[2], 'en', autoCache), 'Loa Marshall');
+
+  // Tier 3: Custom tier not in dictionary uses autoCache, else original
+  assert.equal(getLocalizedTier(parsed[3], 'en', autoCache), 'Surprise Prize');
+  assert.equal(getLocalizedTier(parsed[3], 'en'), 'Giải Bất Ngờ');
+  assert.equal(getLocalizedPrizeName(parsed[3], 'en', autoCache), '1 Teddy Bear');
+});
+
+test('translateTierFromDictionary accurately maps all common Vietnamese tiers regardless of case or extra spaces', () => {
+  assert.equal(translateTierFromDictionary('giải đặc biệt'), 'Grand Prize');
+  assert.equal(translateTierFromDictionary('  GIẢI   ĐẶC BIỆT  '), 'Grand Prize');
+  assert.equal(translateTierFromDictionary('giải nhất'), '1st Prize');
+  assert.equal(translateTierFromDictionary('Giải 1'), '1st Prize');
+  assert.equal(translateTierFromDictionary('giải nhì'), '2nd Prize');
+  assert.equal(translateTierFromDictionary('giải 2'), '2nd Prize');
+  assert.equal(translateTierFromDictionary('giải ba'), '3rd Prize');
+  assert.equal(translateTierFromDictionary('Giải   3'), '3rd Prize');
+  assert.equal(translateTierFromDictionary('giải tư'), '4th Prize');
+  assert.equal(translateTierFromDictionary('giải 4'), '4th Prize');
+  assert.equal(translateTierFromDictionary('giải năm'), '5th Prize');
+  assert.equal(translateTierFromDictionary('giải 5'), '5th Prize');
+  assert.equal(translateTierFromDictionary('giải sáu'), '6th Prize');
+  assert.equal(translateTierFromDictionary('giải 6'), '6th Prize');
+  assert.equal(translateTierFromDictionary('Giải Khuyến Khích'), 'Consolation Prize');
+  assert.equal(translateTierFromDictionary('Giải Tri Ân'), null);
 });
 
 test('lookupTicket finds sample winner 005 using input "5" or "05"', () => {
@@ -128,23 +160,4 @@ test('buildTierSections orders tiers, localizes displayTier/prizeGroups, and gro
   assert.equal(consolation.prizeGroups.length, 3);
   assert.equal(consolation.prizeGroups[0].prizeName, 'Lock&Lock 750ml Insulated Tumbler');
   assert.equal(consolation.prizeGroups[0].entries.length, 12);
-});
-
-test('isClaimedStatus and localizeStatus accurately translate common Vietnamese and English statuses', () => {
-  assert.equal(isClaimedStatus('Đã trao'), true);
-  assert.equal(isClaimedStatus('Đã nhận quà'), true);
-  assert.equal(isClaimedStatus('Đã trao giải'), true);
-  assert.equal(isClaimedStatus('Chưa nhận'), false);
-  assert.equal(isClaimedStatus('Chưa nhận quà'), false);
-  assert.equal(isClaimedStatus('Unclaimed'), false);
-
-  assert.equal(localizeStatus('Chưa nhận', 'en'), 'Unclaimed');
-  assert.equal(localizeStatus('Chưa nhận quà', 'en'), 'Unclaimed');
-  assert.equal(localizeStatus('Đã nhận', 'en'), 'Claimed');
-  assert.equal(localizeStatus('Đã nhận quà', 'en'), 'Claimed');
-  assert.equal(localizeStatus('Đã trao giải', 'en'), 'Claimed');
-  assert.equal(localizeStatus('Đã trao', 'en'), 'Claimed');
-  assert.equal(localizeStatus('Custom Status', 'en'), 'Custom Status');
-  assert.equal(localizeStatus('Claimed', 'vi'), 'Đã nhận');
-  assert.equal(localizeStatus('Unclaimed', 'vi'), 'Chưa nhận');
 });

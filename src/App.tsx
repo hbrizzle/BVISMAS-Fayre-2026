@@ -10,6 +10,13 @@ import {
   lookupTicket,
   parseDrawCsv,
 } from './utils/drawLogic';
+import {
+  collectUntranslatedTexts,
+  loadTranslationCache,
+  saveTranslationCache,
+  translateTextsInBatches,
+  type TranslationCache,
+} from './utils/autoTranslate';
 import { EventBanner } from './components/EventBanner';
 import { TopBrandBar } from './components/TopBrandBar';
 import { EventHeader } from './components/EventHeader';
@@ -61,8 +68,14 @@ export default function App() {
   const [hasEmptyValidationError, setHasEmptyValidationError] = useState<boolean>(false);
   const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
   const [selectedTier, setSelectedTier] = useState<string>(ALL_TIERS_FILTER);
+  const [autoTranslations, setAutoTranslations] = useState<TranslationCache>(() =>
+    loadTranslationCache()
+  );
 
   const resultAnchorRef = useRef<HTMLDivElement | null>(null);
+  const autoTranslationsRef = useRef<TranslationCache>(autoTranslations);
+  autoTranslationsRef.current = autoTranslations;
+  const attemptedTranslationKeysRef = useRef<Set<string>>(new Set());
 
   const handleLanguageChange = useCallback((nextLang: Language) => {
     setLanguage(nextLang);
@@ -145,9 +158,45 @@ export default function App() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (language !== 'en' || entries.length === 0) return;
+
+    const missingTexts = collectUntranslatedTexts(
+      entries,
+      autoTranslationsRef.current,
+      attemptedTranslationKeysRef.current
+    );
+    if (missingTexts.length === 0) return;
+
+    const controller = new AbortController();
+
+    void translateTextsInBatches(missingTexts, {
+      signal: controller.signal,
+      onBatchTranslated: (partial) => {
+        if (controller.signal.aborted) return;
+        setAutoTranslations((prev) => {
+          const next = { ...prev, ...partial };
+          autoTranslationsRef.current = next;
+          saveTranslationCache(next);
+          return next;
+        });
+      },
+    }).finally(() => {
+      if (!controller.signal.aborted) {
+        for (const text of missingTexts) {
+          attemptedTranslationKeysRef.current.add(text);
+        }
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [language, entries]);
+
   const tierSections = useMemo(
-    () => buildTierSections(entries, EVENT_CONFIG.bulkGridThreshold, language),
-    [entries, language]
+    () => buildTierSections(entries, EVENT_CONFIG.bulkGridThreshold, language, autoTranslations),
+    [entries, language, autoTranslations]
   );
 
   useEffect(() => {
@@ -209,6 +258,7 @@ export default function App() {
   };
 
   const handleRefresh = () => {
+    attemptedTranslationKeysRef.current.clear();
     void loadData({
       isManualRefresh: true,
       recheckQuery: lookupResult?.query,
@@ -304,6 +354,7 @@ export default function App() {
                 language={language}
                 t={t}
                 result={lookupResult}
+                autoTranslations={autoTranslations}
                 isRefreshing={isRefreshing}
                 onRefresh={handleRefresh}
                 onDismiss={() => setLookupResult(null)}
@@ -330,6 +381,7 @@ export default function App() {
               language={language}
               t={t}
               sections={tierSections}
+              autoTranslations={autoTranslations}
               totalEntries={entries.length}
               selectedTier={selectedTier}
               onSelectTier={setSelectedTier}

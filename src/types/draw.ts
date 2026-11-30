@@ -5,7 +5,6 @@ export interface DrawEntry {
   ticketCode: string;
   tier: string;
   prizeName: string;
-  status: string;
   tierEn?: string;
   prizeNameEn?: string;
 }
@@ -18,7 +17,7 @@ export interface PrizeNameGroup {
 export interface TierSection {
   /** Khóa hạng giải gốc (Cột B) để giữ bộ lọc ổn định khi đổi ngôn ngữ */
   tier: string;
-  /** Tên hạng giải hiển thị theo ngôn ngữ hiện tại (ưu tiên Cột E khi chọn EN) */
+  /** Tên hạng giải hiển thị theo ngôn ngữ hiện tại (ưu tiên Cột D khi chọn EN) */
   displayTier: string;
   totalCount: number;
   isBulkGrid: boolean;
