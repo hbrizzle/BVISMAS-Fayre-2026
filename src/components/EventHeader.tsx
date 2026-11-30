@@ -50,7 +50,7 @@ export function EventHeader({
         </div>
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-wide text-[#C81E3A]">
-            Sự kiện 200 phần quà
+            BVIS HCMC
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl lg:text-[2rem] lg:leading-tight [text-wrap:balance]">
             {EVENT_CONFIG.title}
