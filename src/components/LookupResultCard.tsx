@@ -10,8 +10,8 @@ interface LookupResultCardProps {
   t: AppTranslations;
   result: LookupResult;
   autoTranslations: Record<string, string>;
-  isRefreshing: boolean;
-  onRefresh: () => void;
+  isRetryingLookup: boolean;
+  onRetryLookup: () => void;
   onDismiss: () => void;
 }
 
@@ -20,8 +20,8 @@ export function LookupResultCard({
   t,
   result,
   autoTranslations,
-  isRefreshing,
-  onRefresh,
+  isRetryingLookup,
+  onRetryLookup,
   onDismiss,
 }: LookupResultCardProps) {
   useEffect(() => {
@@ -64,6 +64,8 @@ export function LookupResultCard({
   }, [result.matched, result.searchedAt]);
 
   if (result.matched) {
+    const matchedTicketCode = result.entries[0]?.ticketCode ?? result.query;
+
     return (
       <section
         key={`win-${result.searchedAt}`}
@@ -72,17 +74,20 @@ export function LookupResultCard({
         className="animate-result-enter relative overflow-hidden rounded-2xl border border-amber-300/90 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-rose-50/60 p-5 shadow-[0_8px_28px_rgba(180,83,9,0.09)] sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#C81E3A] text-white shadow-sm">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#C81E3A] text-white shadow-sm">
               <Trophy className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold tracking-wide text-[#B45309]">
                 {t.winnerKicker}
               </p>
-              <h2 className="text-xl font-extrabold text-slate-900 sm:text-2xl">
-                {t.winnerHeading}
+              <h2 className="mt-0.5 break-words text-lg font-extrabold leading-snug text-slate-900 sm:text-2xl">
+                {t.winnerHeading(matchedTicketCode)}
               </h2>
+              <p className="mt-1 break-words text-sm font-medium leading-relaxed text-slate-700 sm:text-[15px]">
+                {t.winnerSubtitle(matchedTicketCode)}
+              </p>
             </div>
           </div>
           <button
@@ -141,35 +146,35 @@ export function LookupResultCard({
       className="animate-result-enter rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
             <SearchX className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 sm:text-lg">
-              {t.notFoundHeadingBefore}{' '}
-              <span className="font-mono text-[#C81E3A] tabular-nums">{result.query}</span>{' '}
+          <div className="min-w-0 flex-1">
+            <h2 className="break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">
+              {t.notFoundHeadingBefore}
+              <span className="font-mono text-[#C81E3A] tabular-nums">{result.query}</span>
               {t.notFoundHeadingAfter}
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-              {t.notFoundDescriptionBefore}{' '}
-              <strong className="font-semibold text-slate-800">
-                {t.notFoundDescriptionHighlight}
-              </strong>{' '}
+            <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600">
+              {t.notFoundDescriptionBefore}
+              <strong className="font-semibold text-slate-900 tabular-nums">
+                {result.query}
+              </strong>
               {t.notFoundDescriptionAfter}
             </p>
             <div className="mt-4">
               <button
                 type="button"
-                onClick={onRefresh}
-                disabled={isRefreshing}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C81E3A] whitespace-nowrap cursor-pointer"
+                onClick={onRetryLookup}
+                disabled={isRetryingLookup}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C81E3A] whitespace-nowrap cursor-pointer"
               >
                 <RefreshCw
-                  className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                  className={`h-4 w-4 ${isRetryingLookup ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                <span>{isRefreshing ? t.refreshingButton : t.refreshButton}</span>
+                <span>{isRetryingLookup ? t.retryingLuckButton : t.retryLuckButton}</span>
               </button>
             </div>
           </div>

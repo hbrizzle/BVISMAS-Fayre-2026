@@ -18,7 +18,8 @@ export interface AppTranslations {
   emptyValidation: string;
   quickTryLabel: string;
   winnerKicker: string;
-  winnerHeading: string;
+  winnerHeading: (code: string) => string;
+  winnerSubtitle: (code: string) => string;
   closeResultAria: string;
   ticketNumberLabel: string;
   prizeTierLabel: string;
@@ -27,8 +28,9 @@ export interface AppTranslations {
   notFoundHeadingBefore: string;
   notFoundHeadingAfter: string;
   notFoundDescriptionBefore: string;
-  notFoundDescriptionHighlight: string;
   notFoundDescriptionAfter: string;
+  retryLuckButton: string;
+  retryingLuckButton: string;
   closeNotFoundAria: string;
   refreshButton: string;
   refreshingButton: string;
@@ -67,19 +69,21 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     emptyValidation: 'Vui lòng nhập mã số phiếu của bạn để tra cứu.',
     quickTryLabel: 'Thử nhanh:',
     winnerKicker: 'Xác nhận trúng thưởng',
-    winnerHeading: 'Chúc mừng bạn đã trúng thưởng!',
+    winnerHeading: (code) => `🎅🎉 Ho ho ho! Mã số ${code} trúng thưởng rồi!`,
+    winnerSubtitle: (code) => `Một món quà Giáng sinh đang chờ chủ nhân ${code}! 🎁`,
     closeResultAria: 'Đóng thông báo kết quả',
     ticketNumberLabel: 'Mã số phiếu',
     prizeTierLabel: 'Hạng giải',
     prizeNameLabel: 'Tên phần quà',
     claimInstructions:
-      'Quý khách vui lòng mang theo cuống phiếu gốc có mã số khớp với kết quả trên đến bàn Lễ tân / Ban tổ chức để làm thủ tục nhận quà.',
-    notFoundHeadingBefore: 'Mã phiếu',
-    notFoundHeadingAfter: 'chưa trúng thưởng',
+      'Vui lòng mang theo cuống phiếu gốc có mã số khớp với kết quả đến khu vực nhận thưởng ngay trước sân khấu để nhận quà nhé!',
+    notFoundHeadingBefore: '🎄🍀 Mã số ',
+    notFoundHeadingAfter: ' ơi, lần này mình chưa trúng thưởng rồi!',
     notFoundDescriptionBefore:
-      'Rất tiếc, mã số này hiện chưa có tên trong danh sách đã công bố. Nếu chương trình vẫn đang tiếp tục quay số, quý khách vui lòng bấm',
-    notFoundDescriptionHighlight: 'Cập nhật mới nhất',
-    notFoundDescriptionAfter: 'để kiểm tra lại các giải vừa bốc thăm.',
+      'Vận may mùa Giáng sinh vẫn còn ở phía trước! Các lượt quay vẫn đang tiếp tục, biết đâu ',
+    notFoundDescriptionAfter: ' sẽ là mã số được gọi tên tiếp theo. 🎁',
+    retryLuckButton: 'Tiếp tục thử vận may!',
+    retryingLuckButton: 'Đang kiểm tra...',
     closeNotFoundAria: 'Đóng thông báo chưa trúng',
     refreshButton: 'Cập nhật mới nhất',
     refreshingButton: 'Đang cập nhật...',
@@ -117,19 +121,21 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     emptyValidation: 'Please enter your ticket number to check.',
     quickTryLabel: 'Quick try:',
     winnerKicker: 'Winning ticket confirmed',
-    winnerHeading: "Congratulations! You've won!",
+    winnerHeading: (code) => `🎅🎉 Ho ho ho! Ticket ${code} is a winner!`,
+    winnerSubtitle: (code) => `A Christmas gift is waiting for ticket ${code}! 🎁`,
     closeResultAria: 'Close result notice',
     ticketNumberLabel: 'Ticket Number',
     prizeTierLabel: 'Prize Tier',
     prizeNameLabel: 'Prize',
     claimInstructions:
-      'Please bring your original raffle ticket stub matching the winning number above to the Reception Desk / Event Organizers to claim your prize.',
-    notFoundHeadingBefore: 'Ticket',
-    notFoundHeadingAfter: "hasn't won yet",
+      'Please bring your original ticket stub with the matching number to the prize collection area right in front of the stage to claim your gift!',
+    notFoundHeadingBefore: '🎄🍀 Ticket ',
+    notFoundHeadingAfter: ', no luck this time!',
     notFoundDescriptionBefore:
-      'Sorry, this ticket number is not in the announced results yet. If the raffle draw is still in progress, please tap',
-    notFoundDescriptionHighlight: 'Refresh',
-    notFoundDescriptionAfter: 'to check the latest winning numbers.',
+      'Christmas luck is still ahead! The draws are still going — who knows, ',
+    notFoundDescriptionAfter: ' might be the next number called! 🎁',
+    retryLuckButton: 'Keep trying your luck!',
+    retryingLuckButton: 'Checking...',
     closeNotFoundAria: 'Close not-found notice',
     refreshButton: 'Refresh',
     refreshingButton: 'Refreshing...',

@@ -61,6 +61,7 @@ export default function App() {
   );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [isRetryingLookup, setIsRetryingLookup] = useState<boolean>(false);
   const [fetchError, setFetchError] = useState<FetchErrorState>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
@@ -92,8 +93,11 @@ export default function App() {
   }, [language, t.pageTitle]);
 
   const loadData = useCallback(
-    async (options: { isManualRefresh?: boolean; recheckQuery?: string } = {}) => {
-      const { isManualRefresh = false, recheckQuery } = options;
+    async (
+      options: { isManualRefresh?: boolean; recheckQuery?: string; minDurationMs?: number } = {}
+    ) => {
+      const { isManualRefresh = false, recheckQuery, minDurationMs = 0 } = options;
+      const startedAt = Date.now();
 
       if (isManualRefresh) {
         setIsRefreshing(true);
@@ -126,6 +130,13 @@ export default function App() {
           const csvText = await response.text();
           nextEntries = parseDrawCsv(csvText);
           setSourceMode('sheet');
+        }
+
+        if (minDurationMs > 0) {
+          const elapsed = Date.now() - startedAt;
+          if (elapsed < minDurationMs) {
+            await new Promise((resolve) => window.setTimeout(resolve, minDurationMs - elapsed));
+          }
         }
 
         setEntries(nextEntries);
@@ -265,6 +276,27 @@ export default function App() {
     });
   };
 
+  const handleRetryLookup = async () => {
+    const targetQuery = query.trim() || lookupResult?.query.trim() || '';
+    if (!targetQuery) {
+      setHasEmptyValidationError(true);
+      return;
+    }
+
+    setHasEmptyValidationError(false);
+    setIsRetryingLookup(true);
+    attemptedTranslationKeysRef.current.clear();
+    try {
+      await loadData({
+        isManualRefresh: true,
+        recheckQuery: targetQuery,
+        minDurationMs: 280,
+      });
+    } finally {
+      setIsRetryingLookup(false);
+    }
+  };
+
   const lastUpdatedText = lastUpdatedAt ? formatClockTime(lastUpdatedAt, language) : '';
   const validationMessage = hasEmptyValidationError ? t.emptyValidation : null;
   const fetchErrorMessage =
@@ -355,8 +387,8 @@ export default function App() {
                 t={t}
                 result={lookupResult}
                 autoTranslations={autoTranslations}
-                isRefreshing={isRefreshing}
-                onRefresh={handleRefresh}
+                isRetryingLookup={isRetryingLookup || isRefreshing}
+                onRetryLookup={() => void handleRetryLookup()}
                 onDismiss={() => setLookupResult(null)}
               />
             )}
