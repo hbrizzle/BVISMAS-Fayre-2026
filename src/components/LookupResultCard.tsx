@@ -63,6 +63,8 @@ export function LookupResultCard({
     return () => window.clearTimeout(timer);
   }, [result.matched, result.searchedAt]);
 
+  const isMultiLookup = result.totalChecked >= 2;
+
   if (result.matched) {
     const matchedTicketCode = result.entries[0]?.ticketCode ?? result.query;
 
@@ -82,12 +84,20 @@ export function LookupResultCard({
               <p className="text-xs font-semibold tracking-wide text-[#B45309]">
                 {t.winnerKicker}
               </p>
-              <h2 className="mt-0.5 break-words text-lg font-extrabold leading-snug text-slate-900 sm:text-2xl">
-                {t.winnerHeading(matchedTicketCode)}
-              </h2>
-              <p className="mt-1 break-words text-sm font-medium leading-relaxed text-slate-700 sm:text-[15px]">
-                {t.winnerSubtitle(matchedTicketCode)}
-              </p>
+              {isMultiLookup ? (
+                <h2 className="mt-0.5 break-words text-lg font-extrabold leading-snug text-slate-900 sm:text-xl">
+                  {t.multiWinnerHeading(result.entries.length, result.totalChecked)}
+                </h2>
+              ) : (
+                <>
+                  <h2 className="mt-0.5 break-words text-lg font-extrabold leading-snug text-slate-900 sm:text-2xl">
+                    {t.winnerHeading(matchedTicketCode)}
+                  </h2>
+                  <p className="mt-1 break-words text-sm font-medium leading-relaxed text-slate-700 sm:text-[15px]">
+                    {t.winnerSubtitle(matchedTicketCode)}
+                  </p>
+                </>
+              )}
             </div>
           </div>
           <button
@@ -138,6 +148,8 @@ export function LookupResultCard({
     );
   }
 
+  const singleDisplayCode = result.checkedCodes[0] ?? result.query;
+
   return (
     <section
       key={`miss-${result.searchedAt}`}
@@ -151,18 +163,33 @@ export function LookupResultCard({
             <SearchX className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">
-              {t.notFoundHeadingBefore}
-              <span className="font-mono text-[#C81E3A] tabular-nums">{result.query}</span>
-              {t.notFoundHeadingAfter}
-            </h2>
-            <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600">
-              {t.notFoundDescriptionBefore}
-              <strong className="font-semibold text-slate-900 tabular-nums">
-                {result.query}
-              </strong>
-              {t.notFoundDescriptionAfter}
-            </p>
+            {isMultiLookup ? (
+              <>
+                <h2 className="break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">
+                  {t.multiNotFoundHeading(result.totalChecked)}
+                </h2>
+                <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600">
+                  {t.multiNotFoundDescription}
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">
+                  {t.notFoundHeadingBefore}
+                  <span className="font-mono text-[#C81E3A] tabular-nums">
+                    {singleDisplayCode}
+                  </span>
+                  {t.notFoundHeadingAfter}
+                </h2>
+                <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600">
+                  {t.notFoundDescriptionBefore}
+                  <strong className="font-semibold text-slate-900 tabular-nums">
+                    {singleDisplayCode}
+                  </strong>
+                  {t.notFoundDescriptionAfter}
+                </p>
+              </>
+            )}
             <div className="mt-4">
               <button
                 type="button"

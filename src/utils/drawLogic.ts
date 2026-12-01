@@ -1,4 +1,12 @@
-import type { DrawEntry, Language, PrizeNameGroup, TierSection } from '../types/draw';
+import type {
+  DrawEntry,
+  Language,
+  LookupParseResult,
+  PrizeNameGroup,
+  TierSection,
+} from '../types/draw';
+
+export const MAX_LOOKUP_TICKETS = 500;
 
 /**
  * Gắn tham số timestamp ?_t=... hoặc &_t=... để tránh cache trình duyệt/CDN.
@@ -47,12 +55,163 @@ export function matchTicketCode(inputCode: string, targetCode: string): boolean 
 }
 
 /**
- * Tìm tất cả giải trúng khớp với mã phiếu người dùng nhập.
+ * Tìm tất cả giải trúng khớp với 1 mã phiếu người dùng nhập.
  */
 export function lookupTicket(entries: DrawEntry[], query: string): DrawEntry[] {
   const normQuery = normalizeTicketCode(query);
   if (!normQuery) return [];
   return entries.filter((entry) => normalizeTicketCode(entry.ticketCode) === normQuery);
+}
+
+/**
+ * Tách một mã vé thành phần tiền tố chữ (nếu có) và phần số ở cuối để hỗ trợ mở rộng dải số.
+ * Ví dụ: "0101" -> { prefix: "", digits: "0101", num: 101 }
+ *        "VIP005" -> { prefix: "VIP", digits: "005", num: 5 }
+ */
+function parseRangeEndpoint(raw: string): { prefix: string; digits: string; num: number } | null {
+  const cleaned = raw.trim().replace(/\s+/g, '');
+  if (!cleaned) return null;
+
+  const match = cleaned.match(/^([A-Za-z]*)(\d+)$/);
+  if (!match) return null;
+
+  const [, rawPrefix, digits] = match;
+  const num = Number.parseInt(digits, 10);
+  if (!Number.isSafeInteger(num) || num < 0) return null;
+
+  return {
+    prefix: rawPrefix.toUpperCase(),
+    digits,
+    num,
+  };
+}
+
+/**
+ * Mở rộng một dải số phiếu (VD: Từ "0101" đến "0150") với giới hạn an toàn tối đa maxCount (mặc định 500).
+ * Kiểm tra độ rộng dải trước khi tạo mảng để không bao giờ gây đơ trình duyệt.
+ */
+export function expandTicketRange(
+  fromRaw: string,
+  toRaw: string,
+  maxCount: number = MAX_LOOKUP_TICKETS
+): LookupParseResult {
+  const trimmedFrom = fromRaw.trim();
+  const trimmedTo = toRaw.trim();
+
+  if (!trimmedFrom || !trimmedTo) {
+    return { codes: [], error: 'range_incomplete' };
+  }
+
+  const start = parseRangeEndpoint(trimmedFrom);
+  const end = parseRangeEndpoint(trimmedTo);
+
+  if (!start || !end || start.prefix !== end.prefix || start.num > end.num) {
+    return { codes: [], error: 'range_invalid' };
+  }
+
+  const count = end.num - start.num + 1;
+  if (count > maxCount) {
+    return { codes: [], error: 'limit_exceeded' };
+  }
+
+  const padWidth = Math.max(start.digits.length, end.digits.length);
+  const codes: string[] = [];
+  for (let n = start.num; n <= end.num; n++) {
+    codes.push(`${start.prefix}${String(n).padStart(padWidth, '0')}`);
+  }
+
+  return { codes };
+}
+
+/**
+ * Phân tích chuỗi nhập liệu ở tab "Tra mã số":
+ * - Hỗ trợ 1 mã đơn (VD: "005")
+ * - Hoặc nhiều mã cách nhau bởi dấu phẩy, chấm phẩy, khoảng trắng, xuống dòng
+ * - Hỗ trợ xen kẽ dải số bằng dấu gạch nối (VD: "005, 012, 101-150")
+ * - Tự động loại bỏ mã trùng lặp theo chuẩn hóa thông minh ("5", "05", "005" tính là 1 mã)
+ * - Giới hạn tối đa maxCount (mặc định 500) mã số duy nhất mỗi lần tra
+ */
+export function parseLookupInput(
+  rawInput: string,
+  maxCount: number = MAX_LOOKUP_TICKETS
+): LookupParseResult {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return { codes: [], error: 'empty' };
+  }
+
+  // Gộp khoảng trắng quanh dấu gạch nối giữa 2 đầu dải số (VD: "101 - 150" -> "101-150")
+  const normalizedDashes = trimmed.replace(
+    /([A-Za-z]*\d+)\s*[-–—]\s*([A-Za-z]*\d+)/g,
+    '$1-$2'
+  );
+
+  const tokens = normalizedDashes.split(/[\s,;]+/).filter(Boolean);
+  if (tokens.length === 0) {
+    return { codes: [], error: 'empty' };
+  }
+
+  const codes: string[] = [];
+  const seenNormalized = new Set<string>();
+
+  const pushUnique = (code: string): boolean => {
+    const norm = normalizeTicketCode(code);
+    if (!norm || seenNormalized.has(norm)) return true;
+    if (codes.length >= maxCount) return false;
+    seenNormalized.add(norm);
+    codes.push(code);
+    return true;
+  };
+
+  for (const token of tokens) {
+    const rangeMatch = token.match(/^([A-Za-z]*\d+)[-–—]([A-Za-z]*\d+)$/);
+    if (rangeMatch) {
+      const [, left, right] = rangeMatch;
+      const expanded = expandTicketRange(left, right, maxCount);
+      if (expanded.error) {
+        return { codes: [], error: expanded.error };
+      }
+      for (const expandedCode of expanded.codes) {
+        if (!pushUnique(expandedCode)) {
+          return { codes: [], error: 'limit_exceeded' };
+        }
+      }
+    } else {
+      if (!pushUnique(token)) {
+        return { codes: [], error: 'limit_exceeded' };
+      }
+    }
+  }
+
+  if (codes.length === 0) {
+    return { codes: [], error: 'empty' };
+  }
+
+  return { codes };
+}
+
+/**
+ * Tra cứu hàng loạt cho danh sách mã phiếu (O(N + M)), sắp xếp các mã trúng theo thứ tự hạng giải rồi mã số.
+ */
+export function lookupTickets(entries: DrawEntry[], codes: string[]): DrawEntry[] {
+  if (codes.length === 0 || entries.length === 0) return [];
+
+  const normalizedSet = new Set<string>();
+  for (const code of codes) {
+    const norm = normalizeTicketCode(code);
+    if (norm) normalizedSet.add(norm);
+  }
+  if (normalizedSet.size === 0) return [];
+
+  const matched = entries.filter((entry) =>
+    normalizedSet.has(normalizeTicketCode(entry.ticketCode))
+  );
+
+  return matched.sort((a, b) => {
+    const rankDiff = getTierRank(a.tier) - getTierRank(b.tier);
+    if (rankDiff !== 0) return rankDiff;
+    return compareTicketCodes(a.ticketCode, b.ticketCode);
+  });
 }
 
 /**

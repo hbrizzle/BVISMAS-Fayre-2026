@@ -11,15 +11,29 @@ export interface AppTranslations {
   sampleDataNotice: string;
   languageSwitchLabel: string;
   lookupHeading: string;
+  lookupModeAria: string;
+  lookupTabCodes: string;
+  lookupTabRange: string;
   lookupExampleHint: string;
+  lookupRangeHint: string;
+  lookupRangeCountPreview: (count: number) => string;
   lookupPlaceholder: string;
+  rangeFromLabel: string;
+  rangeToLabel: string;
+  rangeFromPlaceholder: string;
+  rangeToPlaceholder: string;
   clearTicketAria: string;
+  clearRangeAria: string;
   lookupButton: string;
   emptyValidation: string;
+  rangeIncompleteValidation: string;
+  rangeInvalidValidation: string;
+  limitExceededValidation: (max: number) => string;
   quickTryLabel: string;
   winnerKicker: string;
   winnerHeading: (code: string) => string;
   winnerSubtitle: (code: string) => string;
+  multiWinnerHeading: (winCount: number, totalChecked: number) => string;
   closeResultAria: string;
   ticketNumberLabel: string;
   prizeTierLabel: string;
@@ -29,6 +43,8 @@ export interface AppTranslations {
   notFoundHeadingAfter: string;
   notFoundDescriptionBefore: string;
   notFoundDescriptionAfter: string;
+  multiNotFoundHeading: (totalChecked: number) => string;
+  multiNotFoundDescription: string;
   retryLuckButton: string;
   retryingLuckButton: string;
   closeNotFoundAria: string;
@@ -62,15 +78,31 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     sampleDataNotice: 'Đang hiển thị dữ liệu mẫu để xem trước',
     languageSwitchLabel: 'Chuyển đổi ngôn ngữ',
     lookupHeading: 'Nhập mã số phiếu của bạn',
-    lookupExampleHint: 'VD: 5, 05 hoặc 005',
-    lookupPlaceholder: 'Nhập số phiếu (vd: 005)...',
+    lookupModeAria: 'Chọn cách tra cứu mã số',
+    lookupTabCodes: 'Tra mã số',
+    lookupTabRange: 'Tra theo dải số',
+    lookupExampleHint: '1 số hoặc nhiều số (tối đa 500)',
+    lookupRangeHint: 'Tra nhanh dải vé liên tiếp (tối đa 500)',
+    lookupRangeCountPreview: (count) => `${count} mã số`,
+    lookupPlaceholder: 'VD: 005 hoặc 005, 012, 101-150',
+    rangeFromLabel: 'Từ số',
+    rangeToLabel: 'Đến số',
+    rangeFromPlaceholder: 'VD: 0101',
+    rangeToPlaceholder: 'VD: 0150',
     clearTicketAria: 'Xóa mã số đã nhập',
+    clearRangeAria: 'Xóa dải số đã nhập',
     lookupButton: 'Tra cứu',
     emptyValidation: 'Vui lòng nhập mã số phiếu của bạn để tra cứu.',
+    rangeIncompleteValidation: 'Vui lòng nhập đầy đủ cả "Từ số" và "Đến số" để tra cứu.',
+    rangeInvalidValidation: 'Dải số chưa hợp lệ. Vui lòng nhập số bắt đầu nhỏ hơn hoặc bằng số kết thúc.',
+    limitExceededValidation: (max) =>
+      `Vui lòng tra tối đa ${max} mã số mỗi lần để tránh làm chậm thiết bị.`,
     quickTryLabel: 'Thử nhanh:',
     winnerKicker: 'Xác nhận trúng thưởng',
     winnerHeading: (code) => `🎅🎉 Ho ho ho! Mã số ${code} trúng thưởng rồi!`,
     winnerSubtitle: (code) => `Một món quà Giáng sinh đang chờ chủ nhân ${code}! 🎁`,
+    multiWinnerHeading: (winCount, totalChecked) =>
+      `🎅🎉 Ho ho ho! Chúc mừng! Tìm thấy ${winCount} mã trúng thưởng trong ${totalChecked} mã đã tra!`,
     closeResultAria: 'Đóng thông báo kết quả',
     ticketNumberLabel: 'Mã số phiếu',
     prizeTierLabel: 'Hạng giải',
@@ -82,6 +114,10 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     notFoundDescriptionBefore:
       'Vận may mùa Giáng sinh vẫn còn ở phía trước! Các lượt quay vẫn đang tiếp tục, biết đâu ',
     notFoundDescriptionAfter: ' sẽ là mã số được gọi tên tiếp theo. 🎁',
+    multiNotFoundHeading: (totalChecked) =>
+      `🎄🍀 Đã kiểm tra ${totalChecked} mã số, lần này mình chưa trúng thưởng rồi!`,
+    multiNotFoundDescription:
+      'Vận may mùa Giáng sinh vẫn còn ở phía trước! Các lượt quay vẫn đang tiếp tục, biết đâu xấp vé của bạn sẽ được gọi tên tiếp theo. 🎁',
     retryLuckButton: 'Tiếp tục thử vận may!',
     retryingLuckButton: 'Đang kiểm tra...',
     closeNotFoundAria: 'Đóng thông báo chưa trúng',
@@ -114,15 +150,31 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     sampleDataNotice: 'Showing sample data preview',
     languageSwitchLabel: 'Switch language',
     lookupHeading: 'Enter your raffle ticket number',
-    lookupExampleHint: 'e.g. 5, 05 or 005',
-    lookupPlaceholder: 'Enter ticket number (e.g. 005)...',
+    lookupModeAria: 'Select ticket lookup mode',
+    lookupTabCodes: 'By Ticket',
+    lookupTabRange: 'By Range',
+    lookupExampleHint: 'Single or multiple (max 500)',
+    lookupRangeHint: 'Check consecutive tickets (max 500)',
+    lookupRangeCountPreview: (count) => (count === 1 ? '1 ticket' : `${count} tickets`),
+    lookupPlaceholder: 'e.g. 005 or 005, 012, 101-150',
+    rangeFromLabel: 'From',
+    rangeToLabel: 'To',
+    rangeFromPlaceholder: 'e.g. 0101',
+    rangeToPlaceholder: 'e.g. 0150',
     clearTicketAria: 'Clear ticket number',
+    clearRangeAria: 'Clear ticket range',
     lookupButton: 'Check',
     emptyValidation: 'Please enter your ticket number to check.',
+    rangeIncompleteValidation: 'Please enter both "From" and "To" ticket numbers.',
+    rangeInvalidValidation: 'Invalid ticket range. The start number must be less than or equal to the end number.',
+    limitExceededValidation: (max) =>
+      `Please check up to ${max} tickets at a time to keep your device fast.`,
     quickTryLabel: 'Quick try:',
     winnerKicker: 'Winning ticket confirmed',
     winnerHeading: (code) => `🎅🎉 Ho ho ho! Ticket ${code} is a winner!`,
     winnerSubtitle: (code) => `A Christmas gift is waiting for ticket ${code}! 🎁`,
+    multiWinnerHeading: (winCount, totalChecked) =>
+      `🎅🎉 Ho ho ho! Congrats! Found ${winCount} winning ticket(s) out of ${totalChecked} checked!`,
     closeResultAria: 'Close result notice',
     ticketNumberLabel: 'Ticket Number',
     prizeTierLabel: 'Prize Tier',
@@ -134,6 +186,10 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
     notFoundDescriptionBefore:
       'Christmas luck is still ahead! The draws are still going — who knows, ',
     notFoundDescriptionAfter: ' might be the next number called! 🎁',
+    multiNotFoundHeading: (totalChecked) =>
+      `🎄🍀 Checked ${totalChecked} tickets, no luck this time!`,
+    multiNotFoundDescription:
+      'Christmas luck is still ahead! The draws are still going — your tickets might be called next! 🎁',
     retryLuckButton: 'Keep trying your luck!',
     retryingLuckButton: 'Checking...',
     closeNotFoundAria: 'Close not-found notice',

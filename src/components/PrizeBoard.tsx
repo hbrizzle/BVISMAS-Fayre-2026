@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { AppTranslations } from '../i18n/translations';
 import type { DrawEntry, Language, TierSection } from '../types/draw';
-import { getLocalizedPrizeName, matchTicketCode } from '../utils/drawLogic';
+import { getLocalizedPrizeName, normalizeTicketCode } from '../utils/drawLogic';
 
 interface PrizeBoardProps {
   language: Language;
@@ -13,7 +14,7 @@ interface PrizeBoardProps {
   onSelectTier: (tier: string) => void;
   onRefresh: () => void;
   isRefreshing: boolean;
-  activeQuery: string | null;
+  highlightedCodes: string[];
   onSelectTicket: (entry: DrawEntry) => void;
 }
 
@@ -29,9 +30,18 @@ export function PrizeBoard({
   onSelectTier,
   onRefresh,
   isRefreshing,
-  activeQuery,
+  highlightedCodes,
   onSelectTicket,
 }: PrizeBoardProps) {
+  const highlightedNormalizedSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const code of highlightedCodes) {
+      const norm = normalizeTicketCode(code);
+      if (norm) set.add(norm);
+    }
+    return set;
+  }, [highlightedCodes]);
+
   const visibleSections =
     selectedTier === ALL_TIERS_FILTER
       ? sections
@@ -133,7 +143,7 @@ export function PrizeBoard({
               t={t}
               section={section}
               autoTranslations={autoTranslations}
-              activeQuery={activeQuery}
+              highlightedNormalizedSet={highlightedNormalizedSet}
               onSelectTicket={onSelectTicket}
             />
           ))}
@@ -148,7 +158,7 @@ interface TierSectionBlockProps {
   t: AppTranslations;
   section: TierSection;
   autoTranslations: Record<string, string>;
-  activeQuery: string | null;
+  highlightedNormalizedSet: ReadonlySet<string>;
   onSelectTicket: (entry: DrawEntry) => void;
 }
 
@@ -157,7 +167,7 @@ function TierSectionBlock({
   t,
   section,
   autoTranslations,
-  activeQuery,
+  highlightedNormalizedSet,
   onSelectTicket,
 }: TierSectionBlockProps) {
   const isGrandPrize = /đặc\s*biệt|dac\s*biet|grand|special/i.test(
@@ -200,8 +210,8 @@ function TierSectionBlock({
         >
           {section.entries.map((entry, idx) => {
             const displayPrize = getLocalizedPrizeName(entry, language, autoTranslations);
-            const isHighlighted = Boolean(
-              activeQuery && matchTicketCode(activeQuery, entry.ticketCode)
+            const isHighlighted = highlightedNormalizedSet.has(
+              normalizeTicketCode(entry.ticketCode)
             );
             const lgBorderClasses =
               section.entries.length > 1
@@ -263,8 +273,8 @@ function TierSectionBlock({
                 className="grid grid-cols-4 gap-2 sm:gap-2.5 md:grid-cols-6"
               >
                 {group.entries.map((entry) => {
-                  const isHighlighted = Boolean(
-                    activeQuery && matchTicketCode(activeQuery, entry.ticketCode)
+                  const isHighlighted = highlightedNormalizedSet.has(
+                    normalizeTicketCode(entry.ticketCode)
                   );
 
                   return (

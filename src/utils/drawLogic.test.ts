@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  MAX_LOOKUP_TICKETS,
   buildCacheBustedUrl,
   buildTierSections,
+  expandTicketRange,
   getLocalizedPrizeName,
   getLocalizedTier,
   getOrderedTierNames,
   lookupTicket,
+  lookupTickets,
   matchTicketCode,
   normalizeTicketCode,
   parseDrawCsv,
+  parseLookupInput,
   translateTierFromDictionary,
 } from './drawLogic';
 import { SAMPLE_DRAW_ENTRIES } from '../data/sampleData';
@@ -160,4 +164,63 @@ test('buildTierSections orders tiers, localizes displayTier/prizeGroups, and gro
   assert.equal(consolation.prizeGroups.length, 3);
   assert.equal(consolation.prizeGroups[0].prizeName, 'Lock&Lock 750ml Insulated Tumbler');
   assert.equal(consolation.prizeGroups[0].entries.length, 12);
+});
+
+test('expandTicketRange expands numeric/prefixed ranges with padding and enforces 500-ticket safety cap', () => {
+  const fifty = expandTicketRange('0101', '0150');
+  assert.equal(fifty.error, undefined);
+  assert.equal(fifty.codes.length, 50);
+  assert.equal(fifty.codes[0], '0101');
+  assert.equal(fifty.codes[49], '0150');
+
+  const exactLimit = expandTicketRange('1', String(MAX_LOOKUP_TICKETS));
+  assert.equal(exactLimit.error, undefined);
+  assert.equal(exactLimit.codes.length, MAX_LOOKUP_TICKETS);
+
+  const overLimit = expandTicketRange('1', '99999');
+  assert.equal(overLimit.error, 'limit_exceeded');
+  assert.deepEqual(overLimit.codes, []);
+
+  const inverted = expandTicketRange('150', '101');
+  assert.equal(inverted.error, 'range_invalid');
+
+  const missing = expandTicketRange('0101', '');
+  assert.equal(missing.error, 'range_incomplete');
+
+  const prefixed = expandTicketRange('A001', 'A003');
+  assert.deepEqual(prefixed.codes, ['A001', 'A002', 'A003']);
+});
+
+test('parseLookupInput parses commas, spaces, newlines, hyphen ranges, deduplicates, and caps at 500', () => {
+  const single = parseLookupInput('005');
+  assert.deepEqual(single, { codes: ['005'] });
+
+  // Deduplicates "5", "05", "005" into a single unique ticket
+  const dedupedSingle = parseLookupInput('005, 05\n5');
+  assert.deepEqual(dedupedSingle, { codes: ['005'] });
+
+  // Mixed codes + range with spaces around hyphen
+  const mixed = parseLookupInput('005, 012, 101 - 103\n012 042');
+  assert.equal(mixed.error, undefined);
+  assert.deepEqual(mixed.codes, ['005', '012', '101', '102', '103', '042']);
+
+  // Enforces 500 cap across combined ranges
+  const tooMany = parseLookupInput('1-300, 301-505');
+  assert.equal(tooMany.error, 'limit_exceeded');
+});
+
+test('lookupTickets finds all matching winners across a batch and sorts by tier rank', () => {
+  const parsed = parseLookupInput('101-120, 042, 005');
+  assert.equal(parsed.error, undefined);
+
+  const matches = lookupTickets(SAMPLE_DRAW_ENTRIES, parsed.codes);
+  assert.ok(matches.length >= 4);
+  // Grand Prize (005) first, then First Prize (042, 118), then Consolation Prize (101, 106, 112, 120)
+  assert.equal(matches[0].ticketCode, '005');
+  assert.equal(matches[1].ticketCode, '042');
+  assert.equal(matches[2].ticketCode, '118');
+  assert.deepEqual(
+    matches.slice(3).map((m) => m.ticketCode),
+    ['101', '106', '112', '120']
+  );
 });

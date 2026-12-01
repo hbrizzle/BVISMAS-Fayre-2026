@@ -3,12 +3,22 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 import { EVENT_CONFIG, GOOGLE_SHEET_CSV_URL } from './config/eventConfig';
 import { SAMPLE_DRAW_ENTRIES } from './data/sampleData';
 import { LANGUAGE_STORAGE_KEY, TRANSLATIONS } from './i18n/translations';
-import type { DataSourceMode, DrawEntry, Language, LookupResult } from './types/draw';
+import type {
+  DataSourceMode,
+  DrawEntry,
+  Language,
+  LookupMode,
+  LookupResult,
+  LookupValidationError,
+} from './types/draw';
 import {
+  MAX_LOOKUP_TICKETS,
   buildCacheBustedUrl,
   buildTierSections,
-  lookupTicket,
+  expandTicketRange,
+  lookupTickets,
   parseDrawCsv,
+  parseLookupInput,
 } from './utils/drawLogic';
 import {
   collectUntranslatedTexts,
@@ -65,8 +75,11 @@ export default function App() {
   const [fetchError, setFetchError] = useState<FetchErrorState>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
+  const [lookupMode, setLookupMode] = useState<LookupMode>('codes');
   const [query, setQuery] = useState<string>('');
-  const [hasEmptyValidationError, setHasEmptyValidationError] = useState<boolean>(false);
+  const [rangeFrom, setRangeFrom] = useState<string>('');
+  const [rangeTo, setRangeTo] = useState<string>('');
+  const [validationError, setValidationError] = useState<LookupValidationError | null>(null);
   const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
   const [selectedTier, setSelectedTier] = useState<string>(ALL_TIERS_FILTER);
   const [autoTranslations, setAutoTranslations] = useState<TranslationCache>(() =>
@@ -92,11 +105,23 @@ export default function App() {
     document.title = t.pageTitle;
   }, [language, t.pageTitle]);
 
+  interface RecheckRequest {
+    mode: LookupMode;
+    query: string;
+    checkedCodes: string[];
+    rangeFrom?: string;
+    rangeTo?: string;
+  }
+
   const loadData = useCallback(
     async (
-      options: { isManualRefresh?: boolean; recheckQuery?: string; minDurationMs?: number } = {}
+      options: {
+        isManualRefresh?: boolean;
+        recheck?: RecheckRequest | null;
+        minDurationMs?: number;
+      } = {}
     ) => {
-      const { isManualRefresh = false, recheckQuery, minDurationMs = 0 } = options;
+      const { isManualRefresh = false, recheck, minDurationMs = 0 } = options;
       const startedAt = Date.now();
 
       if (isManualRefresh) {
@@ -142,13 +167,18 @@ export default function App() {
         setEntries(nextEntries);
         setLastUpdatedAt(new Date());
 
-        if (recheckQuery && recheckQuery.trim()) {
-          const matches = lookupTicket(nextEntries, recheckQuery);
+        if (recheck && recheck.checkedCodes.length > 0) {
+          const matches = lookupTickets(nextEntries, recheck.checkedCodes);
           setLookupResult({
-            query: recheckQuery.trim(),
+            mode: recheck.mode,
+            query: recheck.query,
+            checkedCodes: recheck.checkedCodes,
+            totalChecked: recheck.checkedCodes.length,
             matched: matches.length > 0,
             entries: matches,
             searchedAt: Date.now(),
+            ...(recheck.rangeFrom ? { rangeFrom: recheck.rangeFrom } : {}),
+            ...(recheck.rangeTo ? { rangeTo: recheck.rangeTo } : {}),
           });
         }
       } catch (err) {
@@ -219,21 +249,75 @@ export default function App() {
     }
   }, [selectedTier, tierSections]);
 
+  const resolveCurrentLookupRequest = useCallback(
+    (
+      override?:
+        | { mode: 'codes'; rawQuery: string }
+        | { mode: 'range'; from: string; to: string }
+    ): { request: RecheckRequest | null; error: LookupValidationError | null } => {
+      const targetMode = override ? override.mode : lookupMode;
+
+      if (targetMode === 'codes') {
+        const raw = override && override.mode === 'codes' ? override.rawQuery : query;
+        const parsed = parseLookupInput(raw, MAX_LOOKUP_TICKETS);
+        if (parsed.error) {
+          return { request: null, error: parsed.error };
+        }
+        return {
+          request: {
+            mode: 'codes',
+            query: raw.trim(),
+            checkedCodes: parsed.codes,
+          },
+          error: null,
+        };
+      }
+
+      const fromVal = override && override.mode === 'range' ? override.from : rangeFrom;
+      const toVal = override && override.mode === 'range' ? override.to : rangeTo;
+      const parsed = expandTicketRange(fromVal, toVal, MAX_LOOKUP_TICKETS);
+      if (parsed.error) {
+        return { request: null, error: parsed.error };
+      }
+      return {
+        request: {
+          mode: 'range',
+          query: `${fromVal.trim()} - ${toVal.trim()}`,
+          checkedCodes: parsed.codes,
+          rangeFrom: fromVal.trim(),
+          rangeTo: toVal.trim(),
+        },
+        error: null,
+      };
+    },
+    [lookupMode, query, rangeFrom, rangeTo]
+  );
+
   const executeLookup = useCallback(
-    (rawQuery: string, shouldScrollToResult = false) => {
-      const trimmed = rawQuery.trim();
-      if (!trimmed) {
-        setHasEmptyValidationError(true);
+    (
+      override?:
+        | { mode: 'codes'; rawQuery: string }
+        | { mode: 'range'; from: string; to: string },
+      shouldScrollToResult = false
+    ) => {
+      const { request, error } = resolveCurrentLookupRequest(override);
+      if (error || !request) {
+        setValidationError(error ?? 'empty');
         return;
       }
 
-      setHasEmptyValidationError(false);
-      const matches = lookupTicket(entries, trimmed);
+      setValidationError(null);
+      const matches = lookupTickets(entries, request.checkedCodes);
       setLookupResult({
-        query: trimmed,
+        mode: request.mode,
+        query: request.query,
+        checkedCodes: request.checkedCodes,
+        totalChecked: request.checkedCodes.length,
         matched: matches.length > 0,
         entries: matches,
         searchedAt: Date.now(),
+        ...(request.rangeFrom ? { rangeFrom: request.rangeFrom } : {}),
+        ...(request.rangeTo ? { rangeTo: request.rangeTo } : {}),
       });
 
       if (shouldScrollToResult) {
@@ -242,54 +326,110 @@ export default function App() {
         });
       }
     },
-    [entries]
+    [entries, resolveCurrentLookupRequest]
   );
+
+  const handleModeChange = (nextMode: LookupMode) => {
+    setLookupMode(nextMode);
+    if (validationError) {
+      setValidationError(null);
+    }
+  };
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
-    if (hasEmptyValidationError) {
-      setHasEmptyValidationError(false);
+    if (validationError) {
+      setValidationError(null);
+    }
+  };
+
+  const handleRangeFromChange = (value: string) => {
+    setRangeFrom(value);
+    if (validationError) {
+      setValidationError(null);
+    }
+  };
+
+  const handleRangeToChange = (value: string) => {
+    setRangeTo(value);
+    if (validationError) {
+      setValidationError(null);
     }
   };
 
   const handleClear = () => {
-    setQuery('');
-    setHasEmptyValidationError(false);
+    if (lookupMode === 'codes') {
+      setQuery('');
+    } else {
+      setRangeFrom('');
+      setRangeTo('');
+    }
+    setValidationError(null);
     setLookupResult(null);
   };
 
   const handleQuickLookup = (code: string) => {
+    setLookupMode('codes');
     setQuery(code);
-    executeLookup(code, false);
+    executeLookup({ mode: 'codes', rawQuery: code }, false);
   };
 
   const handleSelectTicketFromBoard = (entry: DrawEntry) => {
+    setLookupMode('codes');
     setQuery(entry.ticketCode);
-    executeLookup(entry.ticketCode, true);
+    executeLookup({ mode: 'codes', rawQuery: entry.ticketCode }, true);
   };
 
   const handleRefresh = () => {
     attemptedTranslationKeysRef.current.clear();
     void loadData({
       isManualRefresh: true,
-      recheckQuery: lookupResult?.query,
+      recheck: lookupResult
+        ? {
+            mode: lookupResult.mode,
+            query: lookupResult.query,
+            checkedCodes: lookupResult.checkedCodes,
+            rangeFrom: lookupResult.rangeFrom,
+            rangeTo: lookupResult.rangeTo,
+          }
+        : null,
     });
   };
 
   const handleRetryLookup = async () => {
-    const targetQuery = query.trim() || lookupResult?.query.trim() || '';
-    if (!targetQuery) {
-      setHasEmptyValidationError(true);
+    const hasCurrentInput =
+      lookupMode === 'codes'
+        ? Boolean(query.trim())
+        : Boolean(rangeFrom.trim() || rangeTo.trim());
+
+    let recheckRequest: RecheckRequest | null = null;
+    if (hasCurrentInput) {
+      const { request, error } = resolveCurrentLookupRequest();
+      if (error || !request) {
+        setValidationError(error ?? 'empty');
+        return;
+      }
+      recheckRequest = request;
+    } else if (lookupResult && lookupResult.checkedCodes.length > 0) {
+      recheckRequest = {
+        mode: lookupResult.mode,
+        query: lookupResult.query,
+        checkedCodes: lookupResult.checkedCodes,
+        rangeFrom: lookupResult.rangeFrom,
+        rangeTo: lookupResult.rangeTo,
+      };
+    } else {
+      setValidationError(lookupMode === 'range' ? 'range_incomplete' : 'empty');
       return;
     }
 
-    setHasEmptyValidationError(false);
+    setValidationError(null);
     setIsRetryingLookup(true);
     attemptedTranslationKeysRef.current.clear();
     try {
       await loadData({
         isManualRefresh: true,
-        recheckQuery: targetQuery,
+        recheck: recheckRequest,
         minDurationMs: 280,
       });
     } finally {
@@ -298,7 +438,16 @@ export default function App() {
   };
 
   const lastUpdatedText = lastUpdatedAt ? formatClockTime(lastUpdatedAt, language) : '';
-  const validationMessage = hasEmptyValidationError ? t.emptyValidation : null;
+  const validationMessage =
+    validationError === 'empty'
+      ? t.emptyValidation
+      : validationError === 'range_incomplete'
+      ? t.rangeIncompleteValidation
+      : validationError === 'range_invalid'
+      ? t.rangeInvalidValidation
+      : validationError === 'limit_exceeded'
+      ? t.limitExceededValidation(MAX_LOOKUP_TICKETS)
+      : null;
   const fetchErrorMessage =
     fetchError?.kind === 'http'
       ? t.fetchHttpError(fetchError.status)
@@ -336,9 +485,15 @@ export default function App() {
           <div className="lg:col-span-7">
             <TicketLookupBox
               t={t}
+              mode={lookupMode}
+              onModeChange={handleModeChange}
               query={query}
               onQueryChange={handleQueryChange}
-              onSubmit={() => executeLookup(query, false)}
+              rangeFrom={rangeFrom}
+              onRangeFromChange={handleRangeFromChange}
+              rangeTo={rangeTo}
+              onRangeToChange={handleRangeToChange}
+              onSubmit={() => executeLookup(undefined, false)}
               onClear={handleClear}
               validationMessage={validationMessage}
               sourceMode={sourceMode}
@@ -419,7 +574,9 @@ export default function App() {
               onSelectTier={setSelectedTier}
               onRefresh={handleRefresh}
               isRefreshing={isRefreshing}
-              activeQuery={lookupResult?.matched ? lookupResult.query : null}
+              highlightedCodes={
+                lookupResult?.matched ? lookupResult.entries.map((entry) => entry.ticketCode) : []
+              }
               onSelectTicket={handleSelectTicketFromBoard}
             />
           )}
