@@ -33,10 +33,10 @@ export const EVENT_CONFIG = {
     en: 'BVISMAS FAYRE 2026 Raffle',
   },
   subtitle: {
-    vi: 'Tra cứu nhanh phần quà được cập nhật trực tiếp từ ban tổ chức.',
-    en: 'Quickly check prizes updated live by the organizers.',
+    vi: 'Tra cứu nhanh kết quả từ giải 6 đến giải 10 sau 10:15. Các giải đặc biệt sẽ được công bố và trao trực tiếp trên sân khấu vào lúc 10:15, 10:45 và 11:15.',
+    en: 'Quickly check results for 6th to 10th prizes after 10:15. Special prizes will be announced and awarded live on stage at 10:15, 10:45, and 11:15.',
   },
-  totalEventPrizes: 160,
+  totalEventPrizes: 183,
   /** Hạng giải có từ ngưỡng này trở lên sẽ tự động gom nhóm theo tên quà và hiển thị dạng lưới ô số */
   bulkGridThreshold: 10,
 } as const;

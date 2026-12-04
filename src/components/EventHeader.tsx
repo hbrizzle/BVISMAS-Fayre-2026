@@ -10,6 +10,9 @@ interface EventHeaderProps {
   lastUpdatedText: string;
 }
 
+const TIME_BADGE_CLASS =
+  'inline-block rounded-md bg-rose-50 px-1.5 py-0.5 font-bold text-[#C81E3A] tabular-nums';
+
 export function EventHeader({
   language,
   t,
@@ -23,9 +26,35 @@ export function EventHeader({
         {EVENT_CONFIG.title[language]}
       </h1>
 
-      <p className="max-w-xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
-        {EVENT_CONFIG.subtitle[language]}
-      </p>
+      <div className="max-w-xl space-y-1.5 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+        {language === 'vi' ? (
+          <>
+            <p>
+              Tra cứu nhanh kết quả từ giải 6 đến giải 10 sau{' '}
+              <strong className={TIME_BADGE_CLASS}>10:15</strong>.
+            </p>
+            <p>
+              Các giải đặc biệt sẽ được công bố và trao trực tiếp trên sân khấu vào lúc{' '}
+              <strong className={TIME_BADGE_CLASS}>10:15</strong>,{' '}
+              <strong className={TIME_BADGE_CLASS}>10:45</strong> và{' '}
+              <strong className={TIME_BADGE_CLASS}>11:15</strong>.
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              Quickly check results for 6th to 10th prizes after{' '}
+              <strong className={TIME_BADGE_CLASS}>10:15</strong>.
+            </p>
+            <p>
+              Special prizes will be announced and awarded live on stage at{' '}
+              <strong className={TIME_BADGE_CLASS}>10:15</strong>,{' '}
+              <strong className={TIME_BADGE_CLASS}>10:45</strong>, and{' '}
+              <strong className={TIME_BADGE_CLASS}>11:15</strong>.
+            </p>
+          </>
+        )}
+      </div>
 
       <div className="space-y-1 text-xs font-medium text-slate-500 tabular-nums">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
